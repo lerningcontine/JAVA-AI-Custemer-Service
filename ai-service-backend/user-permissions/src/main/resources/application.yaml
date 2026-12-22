@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: user-permissions
+  datasource:
+    url: jdbc:mysql://localhost:3308/ai_customer_service?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+server:
+  port: 8010
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+
+default:
+  depTid: null

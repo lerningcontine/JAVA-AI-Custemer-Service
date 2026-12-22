@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE generatorConfiguration PUBLIC
+        "-//mybatis.org//DTD MyBatis Generator Configuration 1.0//EN"
+        "http://mybatis.org/dtd/mybatis-generator-config_1_0.dtd">
+<generatorConfiguration>
+
+    <!--
+      targetRuntime="MyBatis3" 才会生成 XXXMapper.xml + Example 条件类。
+      若写成 MyBatis3Simple 则只生成基础 CRUD，不生成 Example。
+    -->
+    <context id="mysql" targetRuntime="MyBatis3" defaultModelType="flat">
+        <property name="javaFileEncoding" value="UTF-8"/>
+
+        <!-- 生成注释：去掉时间戳（避免每次生成产生无意义 diff），保留字段注释 -->
+        <commentGenerator>
+            <property name="suppressDate" value="true"/>
+            <property name="suppressAllComments" value="false"/>
+        </commentGenerator>
+
+        <!-- 数据库连接：指向 Docker 容器映射到宿主机的 3308 端口 -->
+        <jdbcConnection
+                driverClass="com.mysql.cj.jdbc.Driver"
+                connectionURL="jdbc:mysql://localhost:3308/ai_customer_service?useUnicode=true&amp;characterEncoding=UTF-8&amp;serverTimezone=Asia/Shanghai"
+                userId="root"
+                password="root"/>
+
+        <!-- DECIMAL 是否强制转 BigDecimal：false 表示小数值映射为 Java 基本类型 -->
+        <javaTypeResolver>
+            <property name="forceBigDecimals" value="false"/>
+        </javaTypeResolver>
+
+        <!-- 实体类：下划线字段名自动转驼峰，如 password_hash -> passwordHash -->
+        <javaModelGenerator targetPackage="com.rootbridge.zhixiang.userpermissions.entity"
+                            targetProject="src/main/java">
+            <property name="constructorBased" value="false"/>
+            <property name="trimStrings" value="true"/>
+        </javaModelGenerator>
+
+        <!-- Mapper XML：输出到 resources/mapper，与 application.yaml 的 mapper-locations 对应 -->
+        <sqlMapGenerator targetPackage="mapper" targetProject="src/main/resources">
+            <property name="enableSubPackages" value="false"/>
+        </sqlMapGenerator>
+
+        <!-- Mapper 接口：XMLMAPPER 类型，接口与 XML 分离 -->
+        <javaClientGenerator type="XMLMAPPER"
+                             targetPackage="com.rootbridge.zhixiang.userpermissions.mapper"
+                             targetProject="src/main/java">
+            <property name="enableSubPackages" value="false"/>
+        </javaClientGenerator>
+
+        <!-- RBAC 五张表：id 无自增，不要配 generatedKey，由应用层显式赋值 -->
+        <table tableName="sys_user"             domainObjectName="SysUser"/>
+        <table tableName="sys_role"             domainObjectName="SysRole"/>
+        <table tableName="sys_permission"       domainObjectName="SysPermission"/>
+        <table tableName="sys_user_role"        domainObjectName="SysUserRole"/>
+        <table tableName="sys_role_permission"  domainObjectName="SysRolePermission"/>
+
+    </context>
+</generatorConfiguration>

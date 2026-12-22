@@ -4,11 +4,26 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="3c9a09be-7d9f-40d7-8324-37dd486c55f0" name="更改" comment="" />
+    <list default="true" id="3c9a09be-7d9f-40d7-8324-37dd486c55f0" name="更改" comment="">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Backend/.mvn/wrapper/maven-wrapper.properties" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/Backend/pom.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/Backend/src/main/java/com/rootbridge/zhixiang/aicustomerservicejava/AiCustomerServiceJavaApplication.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/Backend/src/main/resources/application.yaml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/Backend/src/test/java/com/rootbridge/zhixiang/aicustomerservicejava/AiCustomerServiceJavaApplicationTests.java" beforeDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
     <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="FileTemplateManagerImpl">
+    <option name="RECENT_TEMPLATES">
+      <list>
+        <option value="Interface" />
+        <option value="Class" />
+      </list>
+    </option>
   </component>
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
@@ -22,67 +37,67 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.003377100396798" />
-      <entry key="MS500" value="1.3383401348366946" />
-      <entry key="S2" value="2.432086302940041" />
-      <entry key="S5" value="5.500417234233211" />
-      <entry key="S10" value="11.434219356220057" />
-      <entry key="S30" value="27.040559342385315" />
-      <entry key="S60" value="35.863574980554986" />
-      <entry key="M2" value="41.76323788094114" />
-      <entry key="M5" value="45.924303144091816" />
-      <entry key="M10" value="47.43007271192858" />
-      <entry key="M15" value="47.946103477072185" />
-      <entry key="M30" value="48.469374344878396" />
-      <entry key="H1" value="48.733760579289765" />
-      <entry key="H2" value="48.86664772896474" />
-      <entry key="H4" value="48.93326560983524" />
-      <entry key="D1" value="48.98886950097959" />
-      <entry key="W1" value="48.99840973020083" />
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="3.921683082227857E-87" />
+      <entry key="S2" value="2.967300364577567E-22" />
+      <entry key="S5" value="3.4953473543438897E-9" />
+      <entry key="S10" value="9.256500379239656E-5" />
+      <entry key="S30" value="0.13003609640626163" />
+      <entry key="S60" value="0.9874132907965526" />
+      <entry key="M2" value="2.91772336288321" />
+      <entry key="M5" value="6.210378142749889" />
+      <entry key="M10" value="10.069211775634548" />
+      <entry key="M15" value="13.648291721195895" />
+      <entry key="M30" value="21.40761357287879" />
+      <entry key="H1" value="28.829487441323508" />
+      <entry key="H2" value="36.18234648511323" />
+      <entry key="H4" value="56.0167449528642" />
+      <entry key="D1" value="204.31028823255235" />
+      <entry key="W1" value="296.5471794669861" />
     </decayedCancelled>
     <decayedSelected>
-      <entry key="MS100" value="0.0" />
-      <entry key="MS500" value="0.0" />
-      <entry key="S2" value="0.0" />
-      <entry key="S5" value="0.0" />
-      <entry key="S10" value="0.0" />
-      <entry key="S30" value="0.0" />
-      <entry key="S60" value="0.0" />
-      <entry key="M2" value="0.0" />
-      <entry key="M5" value="0.0" />
-      <entry key="M10" value="0.0" />
-      <entry key="M15" value="0.0" />
-      <entry key="M30" value="0.0" />
-      <entry key="H1" value="0.0" />
-      <entry key="H2" value="0.0" />
-      <entry key="H4" value="0.0" />
-      <entry key="D1" value="0.0" />
-      <entry key="W1" value="0.0" />
+      <entry key="MS100" value="1.0" />
+      <entry key="MS500" value="1.0" />
+      <entry key="S2" value="1.0" />
+      <entry key="S5" value="1.0000000000000075" />
+      <entry key="S10" value="1.0000001428121392" />
+      <entry key="S30" value="1.0136610056387376" />
+      <entry key="S60" value="1.2571847596503214" />
+      <entry key="M2" value="2.1307102248133085" />
+      <entry key="M5" value="3.9338098253135416" />
+      <entry key="M10" value="6.257197885652394" />
+      <entry key="M15" value="8.645904346216831" />
+      <entry key="M30" value="14.203271975189379" />
+      <entry key="H1" value="19.731380559379684" />
+      <entry key="H2" value="24.631715951665797" />
+      <entry key="H4" value="33.38167318640352" />
+      <entry key="D1" value="70.3680323358288" />
+      <entry key="W1" value="85.90559127951838" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.13034003536134406" />
-      <entry key="MS500" value="0.8090145867079874" />
-      <entry key="S2" value="2.176872623633745" />
-      <entry key="S5" value="5.377714156633076" />
-      <entry key="S10" value="11.366622360422088" />
-      <entry key="S30" value="27.013176335478846" />
-      <entry key="S60" value="35.84811770767792" />
-      <entry key="M2" value="41.75483477212797" />
-      <entry key="M5" value="45.920736214391106" />
-      <entry key="M10" value="47.42825051758334" />
-      <entry key="M15" value="47.9448797114555" />
-      <entry key="M30" value="48.468757883197284" />
-      <entry key="H1" value="48.733451185736335" />
-      <entry key="H2" value="48.86649273923059" />
-      <entry key="H4" value="48.933188041442" />
-      <entry key="D1" value="48.98885656267768" />
-      <entry key="W1" value="48.99840788162094" />
+      <entry key="MS100" value="8.703336455294973E-6" />
+      <entry key="MS500" value="0.0972606470694273" />
+      <entry key="S2" value="0.558449991475075" />
+      <entry key="S5" value="0.7921249949564823" />
+      <entry key="S10" value="0.8901065727174997" />
+      <entry key="S30" value="1.104866081286449" />
+      <entry key="S60" value="2.2186042614171666" />
+      <entry key="M2" value="5.023808616043683" />
+      <entry key="M5" value="10.123850404121491" />
+      <entry key="M10" value="16.306159155980104" />
+      <entry key="M15" value="22.27240946074007" />
+      <entry key="M30" value="35.58969005380064" />
+      <entry key="H1" value="48.54498685173389" />
+      <entry key="H2" value="60.803796755139196" />
+      <entry key="H4" value="89.39132383734004" />
+      <entry key="D1" value="274.67578228758174" />
+      <entry key="W1" value="382.45232653452695" />
     </decayedShown>
   </component>
-  <component name="ProjectColorInfo"><![CDATA[{
-  "associatedIndex": 2,
-  "fromUser": false
-}]]></component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 2,
+  &quot;fromUser&quot;: false
+}</component>
   <component name="ProjectId" id="3NZprBQz2vIjcBNSak5NwAYmeh4" />
   <component name="ProjectViewState">
     <option name="hideEmptyMiddlePackages" value="true" />
@@ -90,23 +105,86 @@
   </component>
   <component name="PropertiesComponent"><![CDATA[{
   "keyToString": {
+    "Maven.user-permissions [org.mybatis.generator:mybatis-generator-maven-plugin:1.4.2:generate].executor": "Run",
     "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RequestMappingsPanelOrder0": "0",
+    "RequestMappingsPanelOrder1": "1",
+    "RequestMappingsPanelWidth0": "75",
+    "RequestMappingsPanelWidth1": "75",
     "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
     "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "Spring Boot.ServiceGatewayApplication.executor": "Run",
+    "Spring Boot.UserPermissionsApplication.executor": "Run",
     "git-widget-placeholder": "main",
     "kotlin-language-version-configured": "true",
-    "last_opened_file_path": "/Users/Admin/genqiao/AI学习计划/code/java/springboot/AI-Customer-Service-Java",
+    "last_opened_file_path": "/Users/Admin/genqiao/AI学习计划/code/java/springboot/AI-Customer-Service-Java/Backend",
     "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.jshint": "true",
     "node.js.detected.package.tslint": "true",
     "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.jshint": "",
     "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm"
+    "nodejs_package_manager_path": "npm",
+    "run.configurations.included.in.services": "true"
   }
 }]]></component>
-  <component name="RunManager">
+  <component name="RecentsManager">
+    <key name="CopyFile.RECENT_KEYS">
+      <recent name="$PROJECT_DIR$/Backend" />
+    </key>
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="$PROJECT_DIR$" />
+      <recent name="$PROJECT_DIR$/Backend" />
+    </key>
+  </component>
+  <component name="RunDashboard">
+    <option name="configurationTypes">
+      <set>
+        <option value="KtorApplicationConfigurationType" />
+        <option value="MicronautRunConfigurationType" />
+        <option value="QuarkusRunConfigurationType" />
+        <option value="SpringBootApplicationConfigurationType" />
+      </set>
+    </option>
+    <option name="configurationStatuses">
+      <map>
+        <entry key="SpringBootApplicationConfigurationType">
+          <value>
+            <map>
+              <entry key="ServiceGatewayApplication" value="FAILED" />
+              <entry key="UserPermissionsApplication" value="FAILED" />
+            </map>
+          </value>
+        </entry>
+      </map>
+    </option>
+  </component>
+  <component name="RunManager" selected="Spring Boot.UserPermissionsApplication">
     <configuration name="AiCustomerServiceJavaApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
       <module name="AI-Customer-Service-Java" />
       <option name="SPRING_BOOT_MAIN_CLASS" value="com.rootbridge.zhixiang.aicustomerservicejava.AiCustomerServiceJavaApplication" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="AiServiceApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
+      <module name="user-permissions (1)" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="com.rootbridge.zhixiang.aiservioce.AiServiceApplication" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ServiceGatewayApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
+      <module name="service-gateway" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="com.rootbridge.zhixiang.userpermissions.ServiceGatewayApplication" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="UserPermissionsApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
+      <module name="user-permissions (2)" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="com.rootbridge.zhixiang.userpermissions.UserPermissionsApplication" />
       <method v="2">
         <option name="Make" enabled="true" />
       </method>
@@ -131,5 +209,21 @@
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
+  </component>
+  <component name="XDebuggerManager">
+    <breakpoint-manager>
+      <breakpoints>
+        <line-breakpoint enabled="true" type="java-line">
+          <url>file://$PROJECT_DIR$/ai-service-backend/service-gateway/src/main/java/com/rootbridge/zhixiang/userpermissions/ServiceGatewayApplication.java</url>
+          <line>6</line>
+          <option name="timeStamp" value="2" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" type="java-line">
+          <url>file://$PROJECT_DIR$/ai-service-backend/service-gateway/src/main/java/com/rootbridge/zhixiang/userpermissions/ServiceGatewayApplication.java</url>
+          <line>9</line>
+          <option name="timeStamp" value="3" />
+        </line-breakpoint>
+      </breakpoints>
+    </breakpoint-manager>
   </component>
 </project>

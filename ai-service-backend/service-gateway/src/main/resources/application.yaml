@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: service-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+          - id: user_permissions
+            uri: http://localhost:8010
+            predicates:
+              - Path=/user-serv/**
+            filters:
+              - StripPrefix=1
+server:
+  port: 9080
+
