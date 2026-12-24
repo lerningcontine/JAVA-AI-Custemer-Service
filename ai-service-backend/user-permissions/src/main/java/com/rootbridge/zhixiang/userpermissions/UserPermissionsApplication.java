@@ -9,5 +9,4 @@ public class UserPermissionsApplication {
     public static void main(String[] args) {
         SpringApplication.run(UserPermissionsApplication.class, args);
     }
-
 }

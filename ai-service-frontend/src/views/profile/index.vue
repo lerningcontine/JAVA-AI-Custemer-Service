@@ -31,8 +31,8 @@
             <el-descriptions-item label="手机号">{{ userStore.userInfo?.phone || '未填写' }}</el-descriptions-item>
             <el-descriptions-item label="部门ID">{{ userStore.userInfo?.deptId ?? '未分配' }}</el-descriptions-item>
             <el-descriptions-item label="账号状态">
-              <el-tag :type="userStore.userInfo?.status === 0 ? 'success' : 'danger'" size="small">
-                {{ userStore.userInfo?.status === 0 ? '正常' : '异常' }}
+              <el-tag :type="userStore.userInfo?.status === undefined || userStore.userInfo?.status === 0 ? 'success' : 'danger'" size="small">
+                {{ userStore.userInfo?.status === undefined || userStore.userInfo?.status === 0 ? '正常' : '异常' }}
               </el-tag>
             </el-descriptions-item>
             <el-descriptions-item label="注册时间" :span="2">{{ formatTime(userStore.userInfo?.createdAt) }}</el-descriptions-item>
@@ -44,7 +44,7 @@
           </div>
           <div class="tip">
             <el-icon><InfoFilled /></el-icon>
-            以上信息来自后端登录接口返回的真实用户数据（sys_user 表）。
+            以上基础信息来自后端登录接口返回的 LoginResponse（token 中携带用户身份）。
           </div>
         </el-card>
       </el-col>

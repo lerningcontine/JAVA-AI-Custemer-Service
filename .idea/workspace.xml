@@ -5,12 +5,29 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="3c9a09be-7d9f-40d7-8324-37dd486c55f0" name="更改" comment="">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Backend/.mvn/wrapper/maven-wrapper.properties" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/Backend/pom.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/Backend/src/main/java/com/rootbridge/zhixiang/aicustomerservicejava/AiCustomerServiceJavaApplication.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/Backend/src/main/resources/application.yaml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/Backend/src/test/java/com/rootbridge/zhixiang/aicustomerservicejava/AiCustomerServiceJavaApplicationTests.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/compiler.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/encodings.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/jarRepositories.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/pom.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/service-gateway/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/service-gateway/pom.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/service-gateway/src/main/java/com/rootbridge/zhixiang/userpermissions/ServiceGatewayApplication.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/service-gateway/src/main/java/com/rootbridge/zhixiang/servicegateway/ServiceGatewayApplication.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/service-gateway/src/main/resources/application.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/service-gateway/src/main/resources/application.yaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/user-permissions/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/user-permissions/pom.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/UserPermissionsApplication.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/UserPermissionsApplication.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/controller/UserInfo.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/controller/UserInfo.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/service/impl/UserInfoServiceImpl.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/service/impl/UserInfoServiceImpl.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/resources/application.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/resources/application.yaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/api/auth.js" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/api/auth.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/layout/index.vue" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/layout/index.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/router/index.js" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/router/index.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/stores/user.js" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/stores/user.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/utils/request.js" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/utils/request.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/views/login/index.vue" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/views/login/index.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/views/profile/index.vue" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/views/profile/index.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/project-informations/login-token-design.md" beforeDir="false" afterPath="$PROJECT_DIR$/project-informations/login-token-design.md" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -28,71 +45,67 @@
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
-  <component name="MavenImportPreferences">
-    <option name="generalSettings">
-      <MavenGeneralSettings>
-        <option name="mavenHomeTypeForPersistence" value="WRAPPER" />
-      </MavenGeneralSettings>
-    </option>
-  </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="0.0" />
-      <entry key="MS500" value="3.921683082227857E-87" />
-      <entry key="S2" value="2.967300364577567E-22" />
-      <entry key="S5" value="3.4953473543438897E-9" />
-      <entry key="S10" value="9.256500379239656E-5" />
-      <entry key="S30" value="0.13003609640626163" />
-      <entry key="S60" value="0.9874132907965526" />
-      <entry key="M2" value="2.91772336288321" />
-      <entry key="M5" value="6.210378142749889" />
-      <entry key="M10" value="10.069211775634548" />
-      <entry key="M15" value="13.648291721195895" />
-      <entry key="M30" value="21.40761357287879" />
-      <entry key="H1" value="28.829487441323508" />
-      <entry key="H2" value="36.18234648511323" />
-      <entry key="H4" value="56.0167449528642" />
-      <entry key="D1" value="204.31028823255235" />
-      <entry key="W1" value="296.5471794669861" />
+      <entry key="MS100" value="1.000009263571811" />
+      <entry key="MS500" value="1.0984817357561683" />
+      <entry key="S2" value="1.5601946070970887" />
+      <entry key="S5" value="1.793115109581525" />
+      <entry key="S10" value="1.8925174782366625" />
+      <entry key="S30" value="2.2804230665574634" />
+      <entry key="S60" value="3.226878279520954" />
+      <entry key="M2" value="4.649822248932946" />
+      <entry key="M5" value="6.955145621804017" />
+      <entry key="M10" value="9.546021295296102" />
+      <entry key="M15" value="11.484845034914743" />
+      <entry key="M30" value="14.8375187123763" />
+      <entry key="H1" value="17.455718506196742" />
+      <entry key="H2" value="20.448257724232516" />
+      <entry key="H4" value="32.43060658714108" />
+      <entry key="D1" value="204.35433740619402" />
+      <entry key="W1" value="408.4887622242633" />
     </decayedCancelled>
     <decayedSelected>
-      <entry key="MS100" value="1.0" />
-      <entry key="MS500" value="1.0" />
-      <entry key="S2" value="1.0" />
-      <entry key="S5" value="1.0000000000000075" />
-      <entry key="S10" value="1.0000001428121392" />
-      <entry key="S30" value="1.0136610056387376" />
-      <entry key="S60" value="1.2571847596503214" />
-      <entry key="M2" value="2.1307102248133085" />
-      <entry key="M5" value="3.9338098253135416" />
-      <entry key="M10" value="6.257197885652394" />
-      <entry key="M15" value="8.645904346216831" />
-      <entry key="M30" value="14.203271975189379" />
-      <entry key="H1" value="19.731380559379684" />
-      <entry key="H2" value="24.631715951665797" />
-      <entry key="H4" value="33.38167318640352" />
-      <entry key="D1" value="70.3680323358288" />
-      <entry key="W1" value="85.90559127951838" />
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="1.5683572932502818E-66" />
+      <entry key="S2" value="3.538842643720386E-17" />
+      <entry key="S5" value="2.627510745406716E-7" />
+      <entry key="S10" value="5.125925033988223E-4" />
+      <entry key="S30" value="0.08003090417356547" />
+      <entry key="S60" value="0.28323342006395075" />
+      <entry key="M2" value="0.5580631201109069" />
+      <entry key="M5" value="1.2481410062565157" />
+      <entry key="M10" value="2.816448046748368" />
+      <entry key="M15" value="4.382026003228393" />
+      <entry key="M30" value="7.508598820715222" />
+      <entry key="H1" value="10.175343728603112" />
+      <entry key="H2" value="13.09292470090899" />
+      <entry key="H4" value="22.90123477217503" />
+      <entry key="D1" value="102.54573129984236" />
+      <entry key="W1" value="164.0500192481986" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="8.703336455294973E-6" />
-      <entry key="MS500" value="0.0972606470694273" />
-      <entry key="S2" value="0.558449991475075" />
-      <entry key="S5" value="0.7921249949564823" />
-      <entry key="S10" value="0.8901065727174997" />
-      <entry key="S30" value="1.104866081286449" />
-      <entry key="S60" value="2.2186042614171666" />
-      <entry key="M2" value="5.023808616043683" />
-      <entry key="M5" value="10.123850404121491" />
-      <entry key="M10" value="16.306159155980104" />
-      <entry key="M15" value="22.27240946074007" />
-      <entry key="M30" value="35.58969005380064" />
-      <entry key="H1" value="48.54498685173389" />
-      <entry key="H2" value="60.803796755139196" />
-      <entry key="H4" value="89.39132383734004" />
-      <entry key="D1" value="274.67578228758174" />
-      <entry key="W1" value="382.45232653452695" />
+      <entry key="MS100" value="0.013140180599146081" />
+      <entry key="MS500" value="0.48560231767942735" />
+      <entry key="S2" value="1.3104708892180092" />
+      <entry key="S5" value="1.6780216386307514" />
+      <entry key="S10" value="1.8319902576152893" />
+      <entry key="S30" value="2.3185953094455374" />
+      <entry key="S60" value="3.462905172233024" />
+      <entry key="M2" value="5.16790471516245" />
+      <entry key="M5" value="8.17841011359353" />
+      <entry key="M10" value="12.343093873364557" />
+      <entry key="M15" value="15.849435018275873" />
+      <entry key="M30" value="22.332891612406563" />
+      <entry key="H1" value="27.62253107243457" />
+      <entry key="H2" value="33.53593720510433" />
+      <entry key="H4" value="55.32765891370492" />
+      <entry key="D1" value="306.89694315856724" />
+      <entry key="W1" value="572.538042217663" />
     </decayedShown>
+  </component>
+  <component name="ProblemsViewState">
+    <option name="selectedTabId" value="SECURITY_PROBLEMS_TAB" />
   </component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 2,
@@ -114,8 +127,9 @@
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "RunOnceActivity.git.unshallow": "true",
     "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "Spring Boot.ServiceGatewayApplication (1).executor": "Debug",
     "Spring Boot.ServiceGatewayApplication.executor": "Run",
-    "Spring Boot.UserPermissionsApplication.executor": "Run",
+    "Spring Boot.UserPermissionsApplication.executor": "Debug",
     "git-widget-placeholder": "main",
     "kotlin-language-version-configured": "true",
     "last_opened_file_path": "/Users/Admin/genqiao/AI学习计划/code/java/springboot/AI-Customer-Service-Java/Backend",
@@ -126,7 +140,13 @@
     "node.js.selected.package.jshint": "",
     "node.js.selected.package.tslint": "(autodetect)",
     "nodejs_package_manager_path": "npm",
-    "run.configurations.included.in.services": "true"
+    "project.structure.last.edited": "库",
+    "project.structure.proportion": "0.15",
+    "project.structure.side.proportion": "0.2",
+    "run.configurations.included.in.services": "true",
+    "settings.editor.selected.configurable": "MavenSettings",
+    "应用程序.ServiceGatewayApplication.executor": "Run",
+    "应用程序.UserPermissionsApplication.executor": "Run"
   }
 }]]></component>
   <component name="RecentsManager">
@@ -152,32 +172,51 @@
         <entry key="SpringBootApplicationConfigurationType">
           <value>
             <map>
-              <entry key="ServiceGatewayApplication" value="FAILED" />
-              <entry key="UserPermissionsApplication" value="FAILED" />
+              <entry key="ServiceGatewayApplication (1)" value="STOPPED" />
+              <entry key="UserPermissionsApplication" value="STOPPED" />
             </map>
           </value>
         </entry>
       </map>
     </option>
   </component>
-  <component name="RunManager" selected="Spring Boot.UserPermissionsApplication">
-    <configuration name="AiCustomerServiceJavaApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
-      <module name="AI-Customer-Service-Java" />
-      <option name="SPRING_BOOT_MAIN_CLASS" value="com.rootbridge.zhixiang.aicustomerservicejava.AiCustomerServiceJavaApplication" />
-      <method v="2">
-        <option name="Make" enabled="true" />
-      </method>
-    </configuration>
-    <configuration name="AiServiceApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
-      <module name="user-permissions (1)" />
-      <option name="SPRING_BOOT_MAIN_CLASS" value="com.rootbridge.zhixiang.aiservioce.AiServiceApplication" />
-      <method v="2">
-        <option name="Make" enabled="true" />
-      </method>
-    </configuration>
-    <configuration name="ServiceGatewayApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
+  <component name="RunManager" selected="Spring Boot.ServiceGatewayApplication (1)">
+    <configuration name="ServiceGatewayApplication" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
+      <option name="MAIN_CLASS_NAME" value="com.rootbridge.zhixiang.servicegateway.ServiceGatewayApplication" />
       <module name="service-gateway" />
-      <option name="SPRING_BOOT_MAIN_CLASS" value="com.rootbridge.zhixiang.userpermissions.ServiceGatewayApplication" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="com.rootbridge.zhixiang.servicegateway.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="UserPermissionsApplication" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
+      <option name="MAIN_CLASS_NAME" value="com.rootbridge.zhixiang.userpermissions.UserPermissionsApplication" />
+      <module name="user-permissions (2)" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="com.rootbridge.zhixiang.userpermissions.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ServiceGatewayApplication (1)" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" temporary="true" nameIsGenerated="true">
+      <option name="FRAME_DEACTIVATION_UPDATE_POLICY" value="UnknownPolicyInFreeMode" />
+      <module name="service-gateway" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="com.rootbridge.zhixiang.servicegateway.ServiceGatewayApplication" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="com.rootbridge.zhixiang.servicegateway.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
       <method v="2">
         <option name="Make" enabled="true" />
       </method>
@@ -189,6 +228,13 @@
         <option name="Make" enabled="true" />
       </method>
     </configuration>
+    <recent_temporary>
+      <list>
+        <item itemvalue="Spring Boot.ServiceGatewayApplication (1)" />
+        <item itemvalue="应用程序.ServiceGatewayApplication" />
+        <item itemvalue="应用程序.UserPermissionsApplication" />
+      </list>
+    </recent_temporary>
   </component>
   <component name="SharedIndexes">
     <attachedChunks>
@@ -210,20 +256,15 @@
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
-  <component name="XDebuggerManager">
-    <breakpoint-manager>
-      <breakpoints>
-        <line-breakpoint enabled="true" type="java-line">
-          <url>file://$PROJECT_DIR$/ai-service-backend/service-gateway/src/main/java/com/rootbridge/zhixiang/userpermissions/ServiceGatewayApplication.java</url>
-          <line>6</line>
-          <option name="timeStamp" value="2" />
-        </line-breakpoint>
-        <line-breakpoint enabled="true" type="java-line">
-          <url>file://$PROJECT_DIR$/ai-service-backend/service-gateway/src/main/java/com/rootbridge/zhixiang/userpermissions/ServiceGatewayApplication.java</url>
-          <line>9</line>
-          <option name="timeStamp" value="3" />
-        </line-breakpoint>
-      </breakpoints>
-    </breakpoint-manager>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
+    </option>
   </component>
 </project>

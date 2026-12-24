@@ -12,6 +12,27 @@ spring:
               - Path=/user-serv/**
             filters:
               - StripPrefix=1
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password: 123456          # 本地 zhixiang-redis 的 requirepass，实测必须填
+      database: 0
+      timeout: 2s
+      lettuce:
+        pool: # 需引入 commons-pool2 才生效
+          enabled: true
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
 server:
   port: 9080
+
+jwt:
+  secret: ${JWT_SECRET:dev-only-change-me-please-32chars}
+  expiration: 7200000
+  header: Authorization
+  prefix: "Bearer "
+
+
 

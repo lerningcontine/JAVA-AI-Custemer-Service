@@ -46,7 +46,7 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
 import AuthLayout from '@/layout/AuthLayout.vue'
@@ -54,7 +54,6 @@ import { useUserStore } from '@/stores/user'
 
 const REMEMBER_KEY = 'ai-cs-remember-username'
 const router = useRouter()
-const route = useRoute()
 const userStore = useUserStore()
 
 const formRef = ref(null)
@@ -87,7 +86,7 @@ async function handleLogin() {
         localStorage.removeItem(REMEMBER_KEY)
       }
       ElMessage.success('登录成功')
-      router.push(route.query.redirect || '/dashboard')
+      router.push('/dashboard')
     } catch (error) {
       // 错误信息已由请求拦截器统一提示
     } finally {

@@ -1,29 +1,42 @@
 import { defineStore } from 'pinia'
 import { authApi } from '@/api/auth'
-
-const USER_KEY = 'ai-cs-user'
+import { getToken, setToken, getUser, setUser, clearAuth } from '@/utils/auth'
 
 export const useUserStore = defineStore('user', {
   state: () => ({
-    userInfo: JSON.parse(localStorage.getItem(USER_KEY) || 'null')
+    token: getToken(),
+    userInfo: getUser()
   }),
   getters: {
-    isLoggedIn: (state) => !!state.userInfo,
+    isLoggedIn: (state) => !!state.token,
     userName: (state) => state.userInfo?.nickname || state.userInfo?.username || '用户',
-    userId: (state) => state.userInfo?.id || null,
+    userId: (state) => state.userInfo?.userId || state.userInfo?.id || null,
     avatar: (state) => state.userInfo?.avatar || ''
   },
   actions: {
-    // 保存用户对象（后端登录成功返回完整 SysUser，无 token）
-    setUser(user) {
-      this.userInfo = user
-      localStorage.setItem(USER_KEY, JSON.stringify(user))
+    // 保存登录响应：{ accessToken, userId, username, nickname }
+    setSession(data) {
+      this.token = data.accessToken || ''
+      this.userInfo = {
+        id: data.userId,
+        userId: data.userId,
+        username: data.username,
+        nickname: data.nickname
+      }
+      setToken(this.token)
+      setUser(this.userInfo)
     },
-    // 登录：成功码 code=1
+    // 清除本地登录态（401 或退出时调用）
+    clearSession() {
+      this.token = ''
+      this.userInfo = null
+      clearAuth()
+    },
+    // 登录：成功码 code=200，data 为 LoginResponse
     async login(username, password) {
       const res = await authApi.login(username, password)
-      if (res.code === 1 && res.data) {
-        this.setUser(res.data)
+      if (res.code === 200 && res.data?.accessToken) {
+        this.setSession(res.data)
       }
       return res
     },
@@ -31,10 +44,15 @@ export const useUserStore = defineStore('user', {
     async register(info) {
       return await authApi.register(info)
     },
-    // 退出登录
-    logout() {
-      this.userInfo = null
-      localStorage.removeItem(USER_KEY)
+    // 退出登录：调用后端接口将 jti 加入 Redis 黑名单，再清本地凭证
+    async logout() {
+      try {
+        await authApi.logout()
+      } catch (error) {
+        // 即使后端退出失败（如 token 已过期），也必须清理本地登录态
+      } finally {
+        this.clearSession()
+      }
     }
   }
 })

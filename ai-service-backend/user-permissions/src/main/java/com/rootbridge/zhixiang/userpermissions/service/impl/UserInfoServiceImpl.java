@@ -1,11 +1,13 @@
 package com.rootbridge.zhixiang.userpermissions.service.impl;
 
 import cn.hutool.core.util.IdUtil;
+import com.rootbridge.zhixiang.userpermissions.entity.LoginResponse;
 import com.rootbridge.zhixiang.userpermissions.entity.ReturnInformation;
 import com.rootbridge.zhixiang.userpermissions.entity.SysUser;
 import com.rootbridge.zhixiang.userpermissions.entity.SysUserExample;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysUserMapper;
 import com.rootbridge.zhixiang.userpermissions.service.UserInfoService;
+import com.rootbridge.zhixiang.userpermissions.utils.JwtUtil;
 import io.micrometer.common.util.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,30 +28,32 @@ public class UserInfoServiceImpl  implements UserInfoService {
     @Autowired
     private  BCryptPasswordEncoder passwordEncoder;
 
+    @Autowired
+    private JwtUtil jwtUtil;
+
+
     @Override
     public ReturnInformation Login(String username, String password) {
+        System.out.println("进入登陆service");
+        if(StringUtils.isEmpty(username) ) return ReturnInformation.of(0, null, "用户名不能为空");
 
-        if(StringUtils.isEmpty(username) ){
-            return ReturnInformation.of(0, null, "用户名不能为空");
-        }
-        if(StringUtils.isEmpty(password)){
-            return ReturnInformation.of(0, null, "密码不能为空");
-        }
+        if(StringUtils.isEmpty(password)) return ReturnInformation.of(0, null, "密码不能为空");
 
         SysUser userInformation =  sysUserMapper.selectByUserName(username);
 
-        if (userInformation==null){
-            return ReturnInformation.of(0, null, "查询为空");
-        }
+        if (userInformation==null) return ReturnInformation.of(0, null, "用户不存在");
 
-        if (passwordEncoder.matches(password, userInformation.getPasswordHash()))
-        {
+        if(!Byte.valueOf((byte) 0).equals(userInformation.getStatus()) || !Byte.valueOf((byte) 0).equals(userInformation.getIsDeleted())) return ReturnInformation.of(403, null, "账号已禁用");
 
-            return ReturnInformation.of(1, userInformation, "密码正确");
-        }
-        else{
-            return ReturnInformation.of(0, null, "用户名或密码错误");
-        }
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+
+        if (!encoder.matches(password, userInformation.getPasswordHash()))  return ReturnInformation.of(0, userInformation, "用户名或密码错误");
+
+        String accessToken = jwtUtil.createToken(userInformation.getId(), userInformation.getUsername());
+
+        LoginResponse resp= new LoginResponse(accessToken, userInformation.getId(), userInformation.getUsername(), userInformation.getNickname());
+
+        return ReturnInformation.of(200, resp, "登陆成功");
     }
 
     @Override

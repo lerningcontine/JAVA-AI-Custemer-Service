@@ -120,9 +120,9 @@ onMounted(async () => {
   }
 })
 
-function handleCommand(command) {
+async function handleCommand(command) {
   if (command === 'logout') {
-    userStore.logout()
+    await userStore.logout()
     router.push('/login')
   } else if (command === 'profile') {
     router.push('/profile')

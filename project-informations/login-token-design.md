@@ -70,6 +70,7 @@
 在进入 Token 开发前，有两处遗留缺陷会让登录永远拿不到 Token：
 
 1. **`SysUserMapper.xml` 第 136 行查错列**：当前是
+   
    ```xml
    where id = #{username,jdbcType=VARCHAR}
    ```
@@ -78,8 +79,9 @@
    where username = #{username,jdbcType=VARCHAR}
    ```
    另：该自定义 SQL 写在 `@mbg.generated` 文件内，`generatorConfig.xml` 为 `overwrite=true`，重新生成会被覆盖。建议迁到独立的 `SysUserMapperCustom.xml`，或改用生成器现成的 `selectByExample` + `andUsernameEqualTo(username)`。
-
+   
 2. **`sys_user` 表无数据**：需插入一条 `password_hash` 为 BCrypt 哈希的测试用户：
+   
    ```java
    // 生成 "123456" 的哈希：new BCryptPasswordEncoder().encode("123456")
    ```
@@ -390,9 +392,14 @@ public class AuthGlobalFilter implements WebFilter {
 # 1. 登录拿 Token（表单传参，对应 @RequestParam）
 curl -X POST "http://localhost:9080/user-serv/user_into/login" \
   -d "username=admin&password=123456"
-
+  
+curl -X POST "http://localhost:9080/user-serv/user_into/login" \
+  -d "username=15023427877&password=123456"
 # 2. 带 Token 访问受保护接口（应正常转发）
-curl -H "Authorization: Bearer <上一步返回的 accessToken>" \
+curl -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyMTM1MzQ5MjcyNTUwNTU1NjQ4IiwidXNlcm5hbWUiOiIxNTAyMzQyNzg3NyIsInR5cGUiOiJhY2Nlc3MiLCJqdGkiOiJmNmMzZmUzMi0yNDVhLTRjNzktOGNiNS1kOGMwNzdhZmY0MzIiLCJpYXQiOjE3OTc5ODc3NTQsImV4cCI6MTc5Nzk5NDk1NH0.G_VOm-fEN9cPWvsrzPt6ZctfdtekqUIYjkZVLsrcVU4" \
+  "http://localhost:9080/user-serv/hello"
+  
+ curl -H "Authorization: Bearer <上一步返回的 accessToken>" \
   "http://localhost:9080/user-serv/hello"
 
 # 3. 不带 Token（应返回 401）

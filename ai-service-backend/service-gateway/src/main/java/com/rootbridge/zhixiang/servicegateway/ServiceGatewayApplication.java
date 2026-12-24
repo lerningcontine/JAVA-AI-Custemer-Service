@@ -1,4 +1,4 @@
-package com.rootbridge.zhixiang.userpermissions;
+package com.rootbridge.zhixiang.servicegateway;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

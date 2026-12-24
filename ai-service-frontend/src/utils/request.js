@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
+import { getToken, clearAuth } from '@/utils/auth'
 
 // 创建 axios 实例
 const service = axios.create({
@@ -8,13 +9,16 @@ const service = axios.create({
 })
 
 // 后端统一响应结构：{ code, data, msg }
-// 已确认的成功码：登录=1，注册=200
-const SUCCESS_CODES = [1, 200]
+// 成功码为 200（登录、注册、退出均为 200）
+const SUCCESS_CODES = [200]
 
-// 当前鉴权方案：登录成功后后端返回用户对象，前端存于 localStorage（ai-cs-user）
-// 请求无需携带任何鉴权信息；后续后端接入 JWT 时，在此拦截器统一注入 Authorization 头即可
+// 请求拦截器：JWT 鉴权，网关校验后向下游注入 X-Jti / X-Exp
 service.interceptors.request.use(
   (config) => {
+    const token = getToken()
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`
+    }
     return config
   },
   (error) => Promise.reject(error)
@@ -36,7 +40,16 @@ service.interceptors.response.use(
   },
   (error) => {
     const status = error.response?.status
-    if (status === 404) {
+    if (status === 401) {
+      // token 过期或被加入黑名单（后端退出后即写入 Redis 黑名单）
+      clearAuth()
+      if (!error.config?.skipAuthRedirect && window.location.pathname !== '/login') {
+        ElMessage.error('登录已过期，请重新登录')
+        window.location.href = '/login'
+      }
+    } else if (status === 403) {
+      ElMessage.error('没有访问权限')
+    } else if (status === 404) {
       ElMessage.error('接口不存在，请检查后端服务')
     } else if (status === 409) {
       ElMessage.error('资源冲突，可能已存在')

@@ -2,7 +2,7 @@ import request from '@/utils/request'
 
 // 用户权限服务（user-permissions），经网关 /user-serv 转发
 export const authApi = {
-  // 登录：后端用 @RequestParam 接收表单参数
+  // 登录：后端用 @RequestParam 接收表单参数，返回 LoginResponse（含 accessToken）
   login(username, password) {
     const params = new URLSearchParams()
     params.append('username', username)
@@ -15,8 +15,12 @@ export const authApi = {
   register(data) {
     return request.post('/user_into/register', data)
   },
-  // 连通性测试
+  // 退出：前端只需携带 Authorization，网关解析 JWT 后注入 X-Jti / X-Exp 给下游
+  logout() {
+    return request.post('/user_into/logout')
+  },
+  // 连通性测试（检测用途，不触发 401 自动跳转）
   hello() {
-    return request.get('/hello')
+    return request.get('/hello', { skipAuthRedirect: true })
   }
 }

@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { useUserStore } from '@/stores/user'
 
 // 静态路由（无需登录即可访问）
 export const constantRoutes = [
@@ -23,7 +22,8 @@ export const constantRoutes = [
   }
 ]
 
-// 动态路由（需要登录，挂在基础布局下）
+// 业务路由（挂在基础布局下）
+// 页面访问控制由后端统一负责，前端路由不做登录拦截
 // meta.group 用于侧边栏菜单分组
 export const asyncRoutes = [
   {
@@ -75,16 +75,6 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [...constantRoutes, ...asyncRoutes, { path: '/:pathMatch(.*)*', redirect: '/404' }],
   scrollBehavior: () => ({ top: 0 })
-})
-
-// 路由守卫：未登录跳转登录页
-router.beforeEach((to, from, next) => {
-  const userStore = useUserStore()
-  if (to.meta?.public || userStore.isLoggedIn) {
-    next()
-  } else {
-    next({ path: '/login', query: { redirect: to.fullPath } })
-  }
 })
 
 export default router
