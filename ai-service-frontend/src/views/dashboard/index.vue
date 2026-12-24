@@ -1,5 +1,5 @@
 <template>
-  <div class="dashboard">
+  <div class="dashboard" v-loading="loading">
     <!-- 欢迎横幅 -->
     <el-card class="welcome-card" shadow="never">
       <div class="welcome-inner">
@@ -123,25 +123,48 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { dashboardApi } from '@/api/dashboard'
 import { dashboardStats, weeklyTrend, sessionList } from '@/utils/mock'
 
 const router = useRouter()
 const userStore = useUserStore()
-const stats = dashboardStats
-const trend = weeklyTrend
-const recentSessions = sessionList.slice(0, 5)
+const stats = ref(dashboardStats)
+const trend = ref(weeklyTrend)
+const recentSessions = ref(sessionList.slice(0, 5))
 const chartMode = ref('all')
+const loading = ref(false)
 
 const now = new Date()
 const today = now.getDate()
 const monthText = `${now.getFullYear()}年${now.getMonth() + 1}月`
-const maxValue = Math.max(...trend.aiSessions, ...trend.humanSessions)
+const maxValue = computed(() =>
+  Math.max(1, ...trend.value.aiSessions, ...trend.value.humanSessions)
+)
+
+onMounted(async () => {
+  loading.value = true
+  try {
+    const res = await dashboardApi.getDashboard()
+    const data = res?.data
+    // 后端接口当前返回 null 时保留演示数据，待后端填充 ReturnInformation.data 后自动生效
+    if (!data || typeof data !== 'object') return
+    if (Array.isArray(data.stats) && data.stats.length) stats.value = data.stats
+    if (data.trend && typeof data.trend === 'object') {
+      trend.value = { ...trend.value, ...data.trend }
+    }
+    if (Array.isArray(data.recentSessions)) recentSessions.value = data.recentSessions
+  } catch (error) {
+    // 接口异常时保留演示数据，不阻塞工作台渲染（401 已由响应拦截器统一处理）
+  } finally {
+    loading.value = false
+  }
+})
 
 function barHeight(value) {
-  return Math.max(8, (value / maxValue) * 100) + '%'
+  return Math.max(8, (value / maxValue.value) * 100) + '%'
 }
 
 function statusType(status) {

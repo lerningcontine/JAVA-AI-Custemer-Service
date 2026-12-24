@@ -2,8 +2,12 @@ package com.rootbridge.zhixiang.userpermissions.mapper;
 
 import com.rootbridge.zhixiang.userpermissions.entity.SysUser;
 import com.rootbridge.zhixiang.userpermissions.entity.SysUserExample;
+import com.rootbridge.zhixiang.userpermissions.entity.UserVO;
 import java.util.List;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Result;
+import org.apache.ibatis.annotations.Results;
+import org.apache.ibatis.annotations.Select;
 
 public interface SysUserMapper {
     /**
@@ -97,4 +101,31 @@ public interface SysUserMapper {
      * @mbg.generated
      */
     int updateByPrimaryKey(SysUser row);
+
+    /**
+     * 按数据范围查询用户列表（dataScope=1 全部，否则仅本人），联查角色名且不返回 password_hash
+     */
+    @Select("<script>"
+            + "SELECT u.id, u.username, u.nickname, u.email, u.phone, u.status, u.dept_id, u.created_at, "
+            + "COALESCE(GROUP_CONCAT(DISTINCT r.role_name ORDER BY r.id SEPARATOR '、'), '未分配角色') AS role_name "
+            + "FROM sys_user u "
+            + "LEFT JOIN sys_user_role ur ON ur.user_id = u.id "
+            + "LEFT JOIN sys_role r ON r.id = ur.role_id AND r.status = 0 "
+            + "WHERE u.is_deleted = 0 "
+            + "<if test='dataScope != 1'> AND u.id = #{userId} </if>"
+            + "GROUP BY u.id, u.username, u.nickname, u.email, u.phone, u.status, u.dept_id, u.created_at "
+            + "ORDER BY u.created_at DESC"
+            + "</script>")
+    @Results({
+            @Result(column = "id", property = "id"),
+            @Result(column = "username", property = "username"),
+            @Result(column = "nickname", property = "nickname"),
+            @Result(column = "email", property = "email"),
+            @Result(column = "phone", property = "phone"),
+            @Result(column = "status", property = "status"),
+            @Result(column = "dept_id", property = "deptId"),
+            @Result(column = "created_at", property = "createdAt"),
+            @Result(column = "role_name", property = "roleName")
+    })
+    List<UserVO> selectUsersByScope(@Param("userId") Long userId, @Param("dataScope") Integer dataScope);
 }

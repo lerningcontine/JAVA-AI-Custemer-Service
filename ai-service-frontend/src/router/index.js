@@ -1,4 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { clearAuth, isTokenValid } from '@/utils/auth'
+import { buildDynamicRoutes } from '@/router/dynamicRoutes'
 
 // 静态路由（无需登录即可访问）
 export const constantRoutes = [
@@ -22,59 +24,76 @@ export const constantRoutes = [
   }
 ]
 
-// 业务路由（挂在基础布局下）
-// 页面访问控制由后端统一负责，前端路由不做登录拦截
-// meta.group 用于侧边栏菜单分组
+// 基础布局路由：业务子路由由后端菜单接口动态注册
 export const asyncRoutes = [
   {
     path: '/',
+    name: 'Layout',
     component: () => import('@/layout/index.vue'),
     redirect: '/dashboard',
-    children: [
-      {
-        path: 'dashboard',
-        name: 'Dashboard',
-        component: () => import('@/views/dashboard/index.vue'),
-        meta: { title: '工作台', icon: 'House', group: '概览' }
-      },
-      {
-        path: 'ai-chat',
-        name: 'AiChat',
-        component: () => import('@/views/ai-chat/index.vue'),
-        meta: { title: 'AI 智能客服', icon: 'ChatDotRound', group: '客服中心' }
-      },
-      {
-        path: 'human-service',
-        name: 'HumanService',
-        component: () => import('@/views/human-service/index.vue'),
-        meta: { title: '人工客服', icon: 'Service', group: '客服中心' }
-      },
-      {
-        path: 'sessions',
-        name: 'Sessions',
-        component: () => import('@/views/sessions/index.vue'),
-        meta: { title: '会话记录', icon: 'Tickets', group: '客服中心' }
-      },
-      {
-        path: 'user-manage',
-        name: 'UserManage',
-        component: () => import('@/views/user-manage/index.vue'),
-        meta: { title: '用户管理', icon: 'User', group: '系统管理' }
-      },
-      {
-        path: 'profile',
-        name: 'Profile',
-        component: () => import('@/views/profile/index.vue'),
-        meta: { title: '个人中心', icon: 'Setting', group: '系统管理' }
-      }
-    ]
+    children: []
   }
 ]
 
 const router = createRouter({
   history: createWebHistory(),
-  routes: [...constantRoutes, ...asyncRoutes, { path: '/:pathMatch(.*)*', redirect: '/404' }],
+  routes: [
+    ...constantRoutes,
+    ...asyncRoutes,
+    // 通配兜底不能直接 redirect：否则首次访问动态路由时，会在守卫加载菜单之前被改写到 /404
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'CatchAll',
+      component: () => import('@/views/error/404.vue'),
+      meta: { title: '页面不存在' }
+    }
+  ],
   scrollBehavior: () => ({ top: 0 })
+})
+
+/** 注册动态路由；重复调用时先清理旧的动态路由 */
+export function registerDynamicRoutes(menus) {
+  removeDynamicRoutes()
+  for (const route of buildDynamicRoutes(menus)) {
+    router.addRoute('Layout', route)
+  }
+}
+
+/** 移除所有由菜单接口注册的动态路由（退出/切换账号时调用） */
+export function removeDynamicRoutes() {
+  for (const route of router.getRoutes()) {
+    if (route.meta?.dynamic && route.name) {
+      router.removeRoute(route.name)
+    }
+  }
+}
+
+// 前置守卫：渲染前拦截未登录 / 过期 token，并按 RBAC 菜单动态注册路由
+router.beforeEach(async (to) => {
+  if (to.meta.public) return true
+  if (!isTokenValid()) {
+    clearAuth()
+    window.dispatchEvent(new CustomEvent('auth:cleared'))
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+
+  // 动态 import 避免 router ↔ request 的模块循环依赖
+  const { useMenuStore } = await import('@/stores/menu')
+  const menuStore = useMenuStore()
+  if (!menuStore.loaded) {
+    try {
+      await menuStore.loadMenus()
+      registerDynamicRoutes(menuStore.menus)
+    } catch (e) {
+      // 菜单接口失败时置 loaded 避免导航死循环；
+      // 但若已因 401 清掉凭证，则保持未加载，待下次登录重新拉取
+      if (isTokenValid()) {
+        menuStore.loaded = true
+      }
+    }
+    return { path: to.path, query: to.query, hash: to.hash, replace: true }
+  }
+  return true
 })
 
 export default router

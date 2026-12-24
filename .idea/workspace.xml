@@ -5,29 +5,21 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="3c9a09be-7d9f-40d7-8324-37dd486c55f0" name="更改" comment="">
-      <change beforePath="$PROJECT_DIR$/.idea/compiler.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/encodings.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/jarRepositories.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/ai-service-backend/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/pom.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ai-service-backend/service-gateway/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/service-gateway/pom.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ai-service-backend/service-gateway/src/main/java/com/rootbridge/zhixiang/userpermissions/ServiceGatewayApplication.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/service-gateway/src/main/java/com/rootbridge/zhixiang/servicegateway/ServiceGatewayApplication.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ai-service-backend/service-gateway/src/main/resources/application.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/service-gateway/src/main/resources/application.yaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ai-service-backend/user-permissions/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/user-permissions/pom.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/UserPermissionsApplication.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/UserPermissionsApplication.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/controller/UserInfo.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/controller/UserInfo.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/mapper/SysPermissionMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/mapper/SysPermissionMapper.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/mapper/SysRoleMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/mapper/SysRoleMapper.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/mapper/SysUserMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/mapper/SysUserMapper.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/service/impl/UserInfoServiceImpl.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/service/impl/UserInfoServiceImpl.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/resources/application.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/resources/application.yaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/api/auth.js" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/api/auth.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/api/index.js" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/api/index.js" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/layout/index.vue" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/layout/index.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/main.js" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/main.js" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/router/index.js" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/router/index.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/stores/user.js" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/stores/user.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/utils/auth.js" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/utils/auth.js" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/utils/request.js" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/utils/request.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/views/dashboard/index.vue" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/views/dashboard/index.vue" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/views/login/index.vue" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/views/login/index.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/views/profile/index.vue" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/views/profile/index.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/project-informations/login-token-design.md" beforeDir="false" afterPath="$PROJECT_DIR$/project-informations/login-token-design.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-frontend/src/views/user-manage/index.vue" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-frontend/src/views/user-manage/index.vue" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -47,61 +39,61 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.000009263571811" />
-      <entry key="MS500" value="1.0984817357561683" />
-      <entry key="S2" value="1.5601946070970887" />
-      <entry key="S5" value="1.793115109581525" />
-      <entry key="S10" value="1.8925174782366625" />
-      <entry key="S30" value="2.2804230665574634" />
-      <entry key="S60" value="3.226878279520954" />
-      <entry key="M2" value="4.649822248932946" />
-      <entry key="M5" value="6.955145621804017" />
-      <entry key="M10" value="9.546021295296102" />
-      <entry key="M15" value="11.484845034914743" />
-      <entry key="M30" value="14.8375187123763" />
-      <entry key="H1" value="17.455718506196742" />
-      <entry key="H2" value="20.448257724232516" />
-      <entry key="H4" value="32.43060658714108" />
-      <entry key="D1" value="204.35433740619402" />
-      <entry key="W1" value="408.4887622242633" />
+      <entry key="MS100" value="1.223062030012998E-78" />
+      <entry key="MS500" value="3.004924858527301E-16" />
+      <entry key="S2" value="2.1428982549551216E-4" />
+      <entry key="S5" value="0.06017275709482184" />
+      <entry key="S10" value="0.4438083142507421" />
+      <entry key="S30" value="2.035788908359555" />
+      <entry key="S60" value="3.143372585159182" />
+      <entry key="M2" value="3.9489262858029175" />
+      <entry key="M5" value="4.545225093157077" />
+      <entry key="M10" value="4.766420287102864" />
+      <entry key="M15" value="4.842867005587612" />
+      <entry key="M30" value="4.92072155801386" />
+      <entry key="H1" value="4.973314117342489" />
+      <entry key="H2" value="5.777714789225741" />
+      <entry key="H4" value="12.529258333352937" />
+      <entry key="D1" value="167.20913796515967" />
+      <entry key="W1" value="419.52855210324805" />
     </decayedCancelled>
     <decayedSelected>
-      <entry key="MS100" value="0.0" />
-      <entry key="MS500" value="1.5683572932502818E-66" />
-      <entry key="S2" value="3.538842643720386E-17" />
-      <entry key="S5" value="2.627510745406716E-7" />
-      <entry key="S10" value="5.125925033988223E-4" />
-      <entry key="S30" value="0.08003090417356547" />
-      <entry key="S60" value="0.28323342006395075" />
-      <entry key="M2" value="0.5580631201109069" />
-      <entry key="M5" value="1.2481410062565157" />
-      <entry key="M10" value="2.816448046748368" />
-      <entry key="M15" value="4.382026003228393" />
-      <entry key="M30" value="7.508598820715222" />
-      <entry key="H1" value="10.175343728603112" />
-      <entry key="H2" value="13.09292470090899" />
-      <entry key="H4" value="22.90123477217503" />
-      <entry key="D1" value="102.54573129984236" />
-      <entry key="W1" value="164.0500192481986" />
+      <entry key="MS100" value="1.0" />
+      <entry key="MS500" value="1.0000000000232818" />
+      <entry key="S2" value="1.0021966748400115" />
+      <entry key="S5" value="1.0876979203712274" />
+      <entry key="S10" value="1.3295058085164397" />
+      <entry key="S30" value="1.9936091489710612" />
+      <entry key="S60" value="2.3887348007170113" />
+      <entry key="M2" value="2.6601795374338426" />
+      <entry key="M5" value="2.854712091071259" />
+      <entry key="M10" value="2.9256878282999934" />
+      <entry key="M15" value="2.9500793430036554" />
+      <entry key="M30" value="2.974848093644767" />
+      <entry key="H1" value="2.98902930475655" />
+      <entry key="H2" value="3.1605894318600054" />
+      <entry key="H4" value="5.582585515273864" />
+      <entry key="D1" value="74.29115702320262" />
+      <entry key="W1" value="158.74781919371767" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.013140180599146081" />
-      <entry key="MS500" value="0.48560231767942735" />
-      <entry key="S2" value="1.3104708892180092" />
-      <entry key="S5" value="1.6780216386307514" />
-      <entry key="S10" value="1.8319902576152893" />
-      <entry key="S30" value="2.3185953094455374" />
-      <entry key="S60" value="3.462905172233024" />
-      <entry key="M2" value="5.16790471516245" />
-      <entry key="M5" value="8.17841011359353" />
-      <entry key="M10" value="12.343093873364557" />
-      <entry key="M15" value="15.849435018275873" />
-      <entry key="M30" value="22.332891612406563" />
-      <entry key="H1" value="27.62253107243457" />
-      <entry key="H2" value="33.53593720510433" />
-      <entry key="H4" value="55.32765891370492" />
-      <entry key="D1" value="306.89694315856724" />
-      <entry key="W1" value="572.538042217663" />
+      <entry key="MS100" value="1.4575007887984132E-7" />
+      <entry key="MS500" value="0.04292613229468156" />
+      <entry key="S2" value="0.4556159780163026" />
+      <entry key="S5" value="0.8200253109183558" />
+      <entry key="S10" value="1.4837331075548899" />
+      <entry key="S30" value="3.8138419708257993" />
+      <entry key="S60" value="5.390146558190503" />
+      <entry key="M2" value="6.5266054423667" />
+      <entry key="M5" value="7.363668845549234" />
+      <entry key="M10" value="7.673380750071541" />
+      <entry key="M15" value="7.7803257596934765" />
+      <entry key="M30" value="7.889190525962971" />
+      <entry key="H1" value="7.959134985093824" />
+      <entry key="H2" value="8.936627119958963" />
+      <entry key="H4" value="18.110558010889616" />
+      <entry key="D1" value="241.4979803100094" />
+      <entry key="W1" value="578.2756488560663" />
     </decayedShown>
   </component>
   <component name="ProblemsViewState">
@@ -145,6 +137,7 @@
     "project.structure.side.proportion": "0.2",
     "run.configurations.included.in.services": "true",
     "settings.editor.selected.configurable": "MavenSettings",
+    "ultimate.editor.notification.dismissed.VueFreeTierEditorNotificationProvider": "true",
     "应用程序.ServiceGatewayApplication.executor": "Run",
     "应用程序.UserPermissionsApplication.executor": "Run"
   }
@@ -180,7 +173,7 @@
       </map>
     </option>
   </component>
-  <component name="RunManager" selected="Spring Boot.ServiceGatewayApplication (1)">
+  <component name="RunManager" selected="Spring Boot.UserPermissionsApplication">
     <configuration name="ServiceGatewayApplication" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
       <option name="MAIN_CLASS_NAME" value="com.rootbridge.zhixiang.servicegateway.ServiceGatewayApplication" />
       <module name="service-gateway" />
@@ -266,5 +259,16 @@
         </entry>
       </map>
     </option>
+  </component>
+  <component name="XDebuggerManager">
+    <breakpoint-manager>
+      <breakpoints>
+        <line-breakpoint enabled="true" type="java-line">
+          <url>file://$PROJECT_DIR$/ai-service-backend/user-permissions/src/main/java/com/rootbridge/zhixiang/userpermissions/controller/UserManageController.java</url>
+          <line>144</line>
+          <option name="timeStamp" value="42" />
+        </line-breakpoint>
+      </breakpoints>
+    </breakpoint-manager>
   </component>
 </project>

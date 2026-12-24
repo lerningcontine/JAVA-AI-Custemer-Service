@@ -4,6 +4,8 @@ import com.rootbridge.zhixiang.userpermissions.entity.SysPermission;
 import com.rootbridge.zhixiang.userpermissions.entity.SysPermissionExample;
 import java.util.List;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.ResultMap;
+import org.apache.ibatis.annotations.Select;
 
 public interface SysPermissionMapper {
     /**
@@ -93,4 +95,29 @@ public interface SysPermissionMapper {
      * @mbg.generated
      */
     int updateByPrimaryKey(SysPermission row);
+
+    /**
+     * 按用户ID查询其所有角色拥有的权限（联查 RBAC 五表）。
+     * 复用 XML 中的 BaseResultMap，避免 MBG 重新生成时自定义 SQL 被覆盖。
+     */
+    @Select("SELECT DISTINCT p.id, p.parent_id, p.perm_code, p.perm_name, p.type, "
+            + "p.path, p.component, p.icon, p.sort_order, p.visible, p.status, "
+            + "p.created_at, p.updated_at "
+            + "FROM sys_permission p "
+            + "JOIN sys_role_permission rp ON rp.perm_id = p.id "
+            + "JOIN sys_user_role ur ON ur.role_id = rp.role_id "
+            + "JOIN sys_role r ON r.id = ur.role_id "
+            + "WHERE ur.user_id = #{userId} AND p.status = 0 AND r.status = 0 "
+            + "ORDER BY p.sort_order ASC, p.id ASC")
+    @ResultMap("com.rootbridge.zhixiang.userpermissions.mapper.SysPermissionMapper.BaseResultMap")
+    List<SysPermission> selectByUserId(@Param("userId") Long userId);
+
+    /** 查询全部可见的一级菜单分组，用于补齐只拥有部分子菜单时的父分组容器 */
+    @Select("SELECT id, parent_id, perm_code, perm_name, type, path, component, icon, "
+            + "sort_order, visible, status, created_at, updated_at "
+            + "FROM sys_permission "
+            + "WHERE parent_id = 0 AND type = 'M' AND status = 0 AND visible != 0 "
+            + "ORDER BY sort_order ASC, id ASC")
+    @ResultMap("com.rootbridge.zhixiang.userpermissions.mapper.SysPermissionMapper.BaseResultMap")
+    List<SysPermission> selectVisibleGroups();
 }

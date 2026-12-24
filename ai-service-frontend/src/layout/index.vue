@@ -85,31 +85,28 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import { asyncRoutes } from '@/router'
+import { useMenuStore } from '@/stores/menu'
 import { authApi } from '@/api/auth'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const menuStore = useMenuStore()
 const isCollapsed = ref(false)
 const backendOnline = ref(false)
 
-// 从布局路由的 children 按 group 分组生成菜单
-const menuGroups = computed(() => {
-  const layoutRoute = asyncRoutes.find((r) => r.path === '/' && r.children)
-  const children = layoutRoute?.children || []
-  const groups = []
-  children.forEach((child) => {
-    const groupName = child.meta?.group || '其他'
-    let group = groups.find((g) => g.name === groupName)
-    if (!group) {
-      group = { name: groupName, items: [] }
-      groups.push(group)
-    }
-    group.items.push({ ...child, path: '/' + child.path })
-  })
-  return groups
-})
+// 侧边栏完全由后端 RBAC 菜单树驱动
+const menuGroups = computed(() =>
+  (menuStore.menus || [])
+    .map((group) => ({
+      name: group.title,
+      items: (group.children || []).map((item) => ({
+        path: item.path,
+        meta: { title: item.title, icon: item.icon }
+      }))
+    }))
+    .filter((group) => group.items.length > 0)
+)
 
 onMounted(async () => {
   try {

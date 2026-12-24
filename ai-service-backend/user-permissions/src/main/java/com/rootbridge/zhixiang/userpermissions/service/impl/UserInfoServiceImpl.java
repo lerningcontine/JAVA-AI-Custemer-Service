@@ -5,14 +5,17 @@ import com.rootbridge.zhixiang.userpermissions.entity.LoginResponse;
 import com.rootbridge.zhixiang.userpermissions.entity.ReturnInformation;
 import com.rootbridge.zhixiang.userpermissions.entity.SysUser;
 import com.rootbridge.zhixiang.userpermissions.entity.SysUserExample;
+import com.rootbridge.zhixiang.userpermissions.entity.SysUserRole;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysUserMapper;
+import com.rootbridge.zhixiang.userpermissions.mapper.SysUserRoleMapper;
 import com.rootbridge.zhixiang.userpermissions.service.UserInfoService;
 import com.rootbridge.zhixiang.userpermissions.utils.JwtUtil;
-import io.micrometer.common.util.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.util.Date;
 
@@ -22,8 +25,15 @@ public class UserInfoServiceImpl  implements UserInfoService {
     @Autowired
     private  SysUserMapper sysUserMapper;
 
+    @Autowired
+    private  SysUserRoleMapper sysUserRoleMapper;
+
     @Value("${default.depTid}")
     private Long  depTid;
+
+    /** 新注册用户默认角色：ROLE_USER(id=3) */
+    @Value("${default.role-id:3}")
+    private Long defaultRoleId;
 
     @Autowired
     private  BCryptPasswordEncoder passwordEncoder;
@@ -35,9 +45,9 @@ public class UserInfoServiceImpl  implements UserInfoService {
     @Override
     public ReturnInformation Login(String username, String password) {
         System.out.println("进入登陆service");
-        if(StringUtils.isEmpty(username) ) return ReturnInformation.of(0, null, "用户名不能为空");
+        if(!StringUtils.hasText(username) ) return ReturnInformation.of(0, null, "用户名不能为空");
 
-        if(StringUtils.isEmpty(password)) return ReturnInformation.of(0, null, "密码不能为空");
+        if(!StringUtils.hasText(password)) return ReturnInformation.of(0, null, "密码不能为空");
 
         SysUser userInformation =  sysUserMapper.selectByUserName(username);
 
@@ -57,13 +67,14 @@ public class UserInfoServiceImpl  implements UserInfoService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public ReturnInformation Register(SysUser sysUser) {
 
         if(sysUser == null) return ReturnInformation.of(0, null, "输入参数不能为空");
         String username = sysUser.getUsername() == null ? "" : sysUser.getUsername().trim();
-        String rawPassword = sysUser.getPasswordHash()== null ? "" : sysUser.getPasswordHash().trim();;
+        String rawPassword = sysUser.getPasswordHash() == null ? "" : sysUser.getPasswordHash().trim();
 
-        if (StringUtils.isEmpty(username) || StringUtils.isEmpty(rawPassword)) {
+        if (!StringUtils.hasText(username) || !StringUtils.hasText(rawPassword)) {
             return ReturnInformation.of(0, null, "用户名或密码不能为空");
         }
 
@@ -78,23 +89,35 @@ public class UserInfoServiceImpl  implements UserInfoService {
         newUser.setId(IdUtil.getSnowflakeNextId());
         newUser.setUsername(username);
         newUser.setPasswordHash(passwordEncoder.encode(rawPassword));
-        newUser.setNickname(sysUser.getNickname());
-        newUser.setEmail(sysUser.getEmail());
-        newUser.setPhone(sysUser.getPhone());
+        String nickname = sysUser.getNickname() == null ? "" : sysUser.getNickname().trim();
+        newUser.setNickname(StringUtils.hasText(nickname) ? nickname : username);
+        // 唯一索引 uk_email / uk_phone 不允许重复空串，但允许多个 NULL：选填留空必须写 null
+        newUser.setEmail(blankToNull(sysUser.getEmail()));
+        newUser.setPhone(blankToNull(sysUser.getPhone()));
         newUser.setStatus((byte) 0);                            // 正常
         newUser.setDeptId(depTid);
         newUser.setIsDeleted((byte) 0);                         // 未删除
         Date now = new Date();
         newUser.setCreatedAt(now);
         newUser.setUpdatedAt(now);
-        try {
-            if (sysUserMapper.insert(newUser) != 1) {
-                return ReturnInformation.of(500, null, "注册失败");
-            }
-//            org.springframework.dao.DuplicateKeyException e 唯一键冲突异常发现
-        } catch (org.springframework.dao.DuplicateKeyException e) {
-            return ReturnInformation.of(409, null, "用户名、邮箱或手机号已存在");
+        if (sysUserMapper.insert(newUser) != 1) {
+            return ReturnInformation.of(500, null, "注册失败");
         }
+        // 新用户默认绑定 ROLE_USER，保证注册后登录可见菜单与数据
+        SysUserRole userRole = new SysUserRole();
+        userRole.setId(IdUtil.getSnowflakeNextId());
+        userRole.setUserId(newUser.getId());
+        userRole.setRoleId(defaultRoleId);
+        userRole.setCreatedAt(now);
+        sysUserRoleMapper.insertSelective(userRole);
+        // 唯一键冲突抛出 DuplicateKeyException，由 @Transactional 回滚并由 GlobalExceptionHandler 返回 409
         return ReturnInformation.of(200, null, "注册成功");
+    }
+
+    private String blankToNull(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        return value.trim();
     }
 }

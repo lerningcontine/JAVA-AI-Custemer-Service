@@ -3,13 +3,27 @@ import { createPinia } from 'pinia'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
 import App from './App.vue'
-import router from './router'
+import router, { removeDynamicRoutes } from './router'
+import { useUserStore } from '@/stores/user'
+import { useMenuStore } from '@/stores/menu'
+import { permissionDirective } from '@/directives/permission'
 import '@/assets/styles/index.css'
 
 const app = createApp(App)
+const pinia = createPinia()
 
 // 注册 Pinia
-app.use(createPinia())
+app.use(pinia)
+
+// 守卫或响应拦截器清除凭证时，同步清空 Pinia 内存态与动态路由
+window.addEventListener('auth:cleared', () => {
+  useUserStore(pinia).clearSession()
+  useMenuStore(pinia).clearMenus()
+  removeDynamicRoutes()
+})
+
+// 按钮级权限指令
+app.directive('permission', permissionDirective)
 
 // 注册路由
 app.use(router)

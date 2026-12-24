@@ -4,7 +4,7 @@
       <template #header>
         <div class="card-header">
           <span>用户列表</span>
-          <el-button type="primary" size="small" :icon="Plus" @click="openDialog()">新增用户</el-button>
+          <el-button v-permission="'user:add'" type="primary" size="small" :icon="Plus" @click="openDialog()">新增用户</el-button>
         </div>
       </template>
 
@@ -13,40 +13,49 @@
         <el-button :icon="Search" @click="keyword = keyword">查询</el-button>
       </div>
 
-      <el-table :data="filteredUsers" stripe>
-        <el-table-column prop="id" label="ID" width="80" />
+      <el-table :data="filteredUsers" stripe v-loading="loading">
+        <el-table-column prop="id" label="ID" width="180" />
         <el-table-column prop="username" label="用户名" width="140" />
         <el-table-column prop="nickname" label="昵称" width="140" />
         <el-table-column prop="email" label="邮箱" min-width="180" />
         <el-table-column prop="phone" label="手机号" width="140" />
-        <el-table-column prop="role" label="角色" width="110">
-          <template #default="{ row }"><el-tag size="small" :type="row.role === '管理员' ? 'danger' : 'info'" effect="light">{{ row.role }}</el-tag></template>
+        <el-table-column prop="roleName" label="角色" width="120">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.roleName === '超级管理员' ? 'danger' : row.roleName === '管理员' ? 'warning' : 'info'" effect="light">
+              {{ row.roleName }}
+            </el-tag>
+          </template>
         </el-table-column>
         <el-table-column prop="status" label="状态" width="100">
           <template #default="{ row }">
             <el-tag :type="row.status === 0 ? 'success' : 'danger'" size="small">{{ row.status === 0 ? '正常' : '停用' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="120" />
-        <el-table-column label="操作" width="160" fixed="right">
+        <el-table-column prop="createdAt" label="创建时间" width="120">
+          <template #default="{ row }">{{ (row.createdAt || '').slice(0, 10) }}</template>
+        </el-table-column>
+        <el-table-column v-if="canEdit || canDelete" label="操作" width="140" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openDialog(row)">编辑</el-button>
-            <el-button link type="danger" size="small" @click="removeUser(row)">删除</el-button>
+            <el-button v-permission="'user:edit'" link type="primary" size="small" @click="openDialog(row)">编辑</el-button>
+            <el-button v-permission="'user:delete'" link type="danger" size="small" @click="removeUser(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
 
       <div class="page-tip">
         <el-icon><InfoFilled /></el-icon>
-        用户数据为前端演示数据。后端 user-permissions 已提供注册接口（真实写入 sys_user 表），用户列表接口待后端补充后即可对接。
+        {{ scopeTip }}
       </div>
     </el-card>
 
-    <!-- 编辑/新增弹窗 -->
+    <!-- 编辑/新增弹窗（仅具备操作权限的角色可打开） -->
     <el-dialog v-model="dialogVisible" :title="editing ? '编辑用户' : '新增用户'" width="480px">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
         <el-form-item label="用户名" prop="username">
           <el-input v-model="form.username" :disabled="editing" />
+        </el-form-item>
+        <el-form-item v-if="!editing" label="初始密码">
+          <el-input v-model="form.password" placeholder="留空默认 123456" />
         </el-form-item>
         <el-form-item label="昵称" prop="nickname">
           <el-input v-model="form.nickname" />
@@ -56,14 +65,6 @@
         </el-form-item>
         <el-form-item label="手机号" prop="phone">
           <el-input v-model="form.phone" />
-        </el-form-item>
-        <el-form-item label="角色" prop="role">
-          <el-select v-model="form.role" style="width: 100%">
-            <el-option label="管理员" value="管理员" />
-            <el-option label="客服" value="客服" />
-            <el-option label="审核员" value="审核员" />
-            <el-option label="普通用户" value="普通用户" />
-          </el-select>
         </el-form-item>
         <el-form-item label="状态" prop="status">
           <el-switch v-model="form.status" :active-value="0" :inactive-value="1" active-text="正常" inactive-text="停用" />
@@ -78,17 +79,29 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, InfoFilled } from '@element-plus/icons-vue'
-import { userList } from '@/utils/mock'
+import { userManageApi } from '@/api/userManage'
+import { useMenuStore } from '@/stores/menu'
 
-const users = ref([...userList])
+const menuStore = useMenuStore()
+const users = ref([])
 const keyword = ref('')
+const loading = ref(false)
 const dialogVisible = ref(false)
 const editing = ref(false)
 const formRef = ref(null)
-const form = reactive({ id: null, username: '', nickname: '', email: '', phone: '', role: '普通用户', status: 0 })
+const form = reactive({ id: null, username: '', password: '', nickname: '', email: '', phone: '', status: 0 })
+
+const canAdd = computed(() => menuStore.hasPermission('user:add'))
+const canEdit = computed(() => menuStore.hasPermission('user:edit'))
+const canDelete = computed(() => menuStore.hasPermission('user:delete'))
+const scopeTip = computed(() => {
+  if (canAdd.value) return '当前角色：超级管理员 — 可查看全部数据，并执行新增、编辑、删除操作'
+  if (menuStore.hasRole('ROLE_MANAGER')) return '当前角色：管理员 — 可查看全部导航与数据，但无数据操作权限（写操作由后端强制 403）'
+  return '当前角色：普通用户 — 仅能查看本人数据及已授权导航'
+})
 
 const rules = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }]
@@ -102,12 +115,22 @@ const filteredUsers = computed(() => {
   )
 })
 
+async function loadUsers() {
+  loading.value = true
+  try {
+    const res = await userManageApi.list()
+    users.value = Array.isArray(res?.data) ? res.data : []
+  } finally {
+    loading.value = false
+  }
+}
+
 function openDialog(row) {
   editing.value = !!row
   if (row) {
-    Object.assign(form, row)
+    Object.assign(form, { id: row.id, username: row.username, password: '', nickname: row.nickname || '', email: row.email || '', phone: row.phone || '', status: row.status })
   } else {
-    Object.assign(form, { id: null, username: '', nickname: '', email: '', phone: '', role: '普通用户', status: 0 })
+    Object.assign(form, { id: null, username: '', password: '', nickname: '', email: '', phone: '', status: 0 })
   }
   dialogVisible.value = true
 }
@@ -115,27 +138,42 @@ function openDialog(row) {
 async function saveUser() {
   await formRef.value?.validate(async (valid) => {
     if (!valid) return
-    if (editing.value) {
-      const idx = users.value.findIndex((u) => u.id === form.id)
-      if (idx !== -1) users.value[idx] = { ...form }
-      ElMessage.success('修改成功')
-    } else {
-      users.value.unshift({ ...form, id: Date.now(), createdAt: new Date().toISOString().slice(0, 10) })
-      ElMessage.success('新增成功')
+    const payload = {
+      username: form.username,
+      nickname: form.nickname,
+      email: form.email,
+      phone: form.phone,
+      status: form.status
     }
-    dialogVisible.value = false
+    if (!editing.value && form.password) payload.password = form.password
+    try {
+      if (editing.value) {
+        await userManageApi.update(form.id, payload)
+        ElMessage.success('修改成功')
+      } else {
+        await userManageApi.create(payload)
+        ElMessage.success('新增成功')
+      }
+      dialogVisible.value = false
+      await loadUsers()
+    } catch (e) {
+      // 403 / 409 等由响应拦截器统一提示
+    }
   })
 }
 
 async function removeUser(row) {
   try {
     await ElMessageBox.confirm(`确定删除用户「${row.nickname || row.username}」吗？`, '提示', { type: 'warning' })
-    users.value = users.value.filter((u) => u.id !== row.id)
+    await userManageApi.remove(row.id)
     ElMessage.success('删除成功')
+    await loadUsers()
   } catch (e) {
-    // 取消
+    // 取消或后端拒绝
   }
 }
+
+onMounted(loadUsers)
 </script>
 
 <style scoped>

@@ -4,6 +4,7 @@ import com.rootbridge.zhixiang.userpermissions.entity.SysRole;
 import com.rootbridge.zhixiang.userpermissions.entity.SysRoleExample;
 import java.util.List;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 public interface SysRoleMapper {
     /**
@@ -93,4 +94,17 @@ public interface SysRoleMapper {
      * @mbg.generated
      */
     int updateByPrimaryKey(SysRole row);
+
+    /** 查询用户拥有的正常角色编码 */
+    @Select("SELECT DISTINCT r.role_code "
+            + "FROM sys_role r "
+            + "JOIN sys_user_role ur ON ur.role_id = r.id "
+            + "WHERE ur.user_id = #{userId} AND r.status = 0")
+    List<String> selectRoleCodesByUserId(@Param("userId") Long userId);
+
+    /** 查询用户所有角色中最严格的数据范围（1=全部，4=仅本人） */
+    @Select("SELECT MIN(r.data_scope) FROM sys_role r "
+            + "JOIN sys_user_role ur ON ur.role_id = r.id "
+            + "WHERE ur.user_id = #{userId} AND r.status = 0")
+    Integer selectMinDataScopeByUserId(@Param("userId") Long userId);
 }
