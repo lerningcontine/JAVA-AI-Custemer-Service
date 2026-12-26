@@ -36,3 +36,8 @@ jwt:
   expiration: 7200000
   header: Authorization
   prefix: "Bearer "
+
+# 密码传输 RSA：私钥仅后端持有（PKCS#8，可单行 Base64 或 PEM），留空则启动生成临时密钥（重启即变，仅开发用）
+rsa:
+  private-key: ${RSA_PRIVATE_KEY:}
+  public-key: ${RSA_PUBLIC_KEY:}

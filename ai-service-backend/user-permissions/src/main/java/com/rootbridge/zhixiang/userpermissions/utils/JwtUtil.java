@@ -20,16 +20,27 @@ public class JwtUtil {
     private Algorithm algorithm() {
         return Algorithm.HMAC256(secret);
     }
-    /** 签发 Access Token，jti 用于后续注销黑名单 */
-    public String createToken(Long userId, String username) {
+
+    /** 生成新的 jti，同时作为 Redis 会话键 jwt:session:{jti} */
+    public String newJti() {
+        return UUID.randomUUID().toString();
+    }
+
+    /** 计算本次签发 token 的过期时间 */
+    public Date computeExpiry() {
+        return new Date(System.currentTimeMillis() + expiration);
+    }
+
+    /** 签发 Access Token，jti / 过期时间由调用方传入，便于同步写入 Redis 会话记录 */
+    public String createToken(Long userId, String username, String jti, Date expiresAt) {
         Date now = new Date();
         return JWT.create()
                 .withSubject(String.valueOf(userId))
                 .withClaim("username", username)
                 .withClaim("type", "access")
-                .withJWTId(UUID.randomUUID().toString())
+                .withJWTId(jti)
                 .withIssuedAt(now)
-                .withExpiresAt(new Date(now.getTime() + expiration))
+                .withExpiresAt(expiresAt)
                 .sign(algorithm());
     }
 

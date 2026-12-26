@@ -44,7 +44,7 @@ export const useUserStore = defineStore('user', {
     async register(info) {
       return await authApi.register(info)
     },
-    // 退出登录：调用后端接口将 jti 加入 Redis 黑名单，再清本地凭证
+    // 退出登录：调用后端接口删除本次登录的 Redis 会话，再清本地凭证
     async logout() {
       try {
         await authApi.logout()

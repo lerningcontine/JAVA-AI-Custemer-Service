@@ -42,16 +42,13 @@ service.interceptors.response.use(
   (error) => {
     const status = error.response?.status
     if (status === 401) {
-      // token 过期或被加入黑名单（后端退出后即写入 Redis 黑名单）
+      // 凭证无效 / 会话已被删除（退出、停用、删除、改密、踢人）
       clearAuth()
       window.dispatchEvent(new CustomEvent('auth:cleared'))
       if (!error.config?.skipAuthRedirect && window.location.pathname !== '/login') {
         const reason = error.response?.headers?.['x-auth-reason'] || ''
         const tip = {
-          KICKED: '账号已在其他设备登录或已被下线',
-          PASSWORD_CHANGED: '密码或账号状态已变更，请重新登录',
-          SESSION_EXPIRED: '会话已失效，请重新登录',
-          AUTH_SERVICE_UNAVAILABLE: '认证服务暂不可用，请稍后重试'
+          SESSION_EXPIRED: '会话已失效，请重新登录'
         }[reason] || '登录已过期，请重新登录'
         ElMessage.error(tip)
         router.replace({

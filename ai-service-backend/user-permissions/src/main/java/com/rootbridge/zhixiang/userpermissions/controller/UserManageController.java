@@ -11,6 +11,8 @@ import com.rootbridge.zhixiang.userpermissions.mapper.SysRoleMapper;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysUserMapper;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysUserRoleMapper;
 import com.rootbridge.zhixiang.userpermissions.service.AuthzService;
+import com.rootbridge.zhixiang.userpermissions.service.PasswordCryptoService;
+import com.rootbridge.zhixiang.userpermissions.service.SessionManager;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +49,12 @@ public class UserManageController {
 
     @Autowired
     private SysRoleMapper roleMapper;
+
+    @Autowired
+    private SessionManager sessionManager;
+
+    @Autowired
+    private PasswordCryptoService passwordCryptoService;
 
     /** 新增用户默认绑定 ROLE_USER(id=3)，与注册流程保持一致 */
     @Value("${default.role-id:3}")
@@ -92,10 +100,17 @@ public class UserManageController {
 
         Date now = new Date();
         String nickname = str(body.get("nickname"));
+        String rawPassword = str(body.get("password"));
+        if (rawPassword.isEmpty()) {
+            rawPassword = "123456";
+        } else if (Boolean.parseBoolean(str(body.get("encrypted")))) {
+            // 前端传 encrypted=true 时 password 为 RSA 密文，解出明文后再 BCrypt
+            rawPassword = passwordCryptoService.resolvePassword(rawPassword, true);
+        }
         SysUser user = new SysUser();
         user.setId(IdUtil.getSnowflakeNextId());
         user.setUsername(username);
-        user.setPasswordHash(passwordEncoder.encode(str(body.getOrDefault("password", "123456"))));
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
         user.setNickname(nickname.isEmpty() ? username : nickname);
         user.setEmail(blankToNull(body.get("email")));
         user.setPhone(blankToNull(body.get("phone")));
@@ -115,7 +130,7 @@ public class UserManageController {
         return ReturnInformation.of(200, user.getId(), "新增成功");
     }
 
-    /** 编辑用户：需要 user:edit 权限码（仅超级管理员拥有） */
+    /** 编辑用户：需要 user:edit 权限码；停用账号会作废该用户全部 Redis 会话，旧 token 立即失效 */
     @PutMapping("/users/{id}")
     public ReturnInformation update(@RequestHeader("X-User-Id") Long operatorId,
                                     @PathVariable Long id,
@@ -125,15 +140,32 @@ public class UserManageController {
         if (user == null || Integer.valueOf(1).equals(user.getIsDeleted().intValue())) {
             throw new IllegalArgumentException("用户不存在");
         }
+        Byte newStatus = null;
+        if (body.containsKey("status")) {
+            String s = str(body.get("status"));
+            if (!"0".equals(s) && !"1".equals(s)) {
+                throw new IllegalArgumentException("状态值不合法（0 正常，1 停用）");
+            }
+            newStatus = Byte.valueOf(s);
+            if (operatorId.equals(id) && newStatus.byteValue() != 0) {
+                throw new IllegalArgumentException("不能停用当前登录账号");
+            }
+        }
         if (body.containsKey("nickname")) user.setNickname(str(body.get("nickname")));
         if (body.containsKey("email")) user.setEmail(blankToNull(body.get("email")));
         if (body.containsKey("phone")) user.setPhone(blankToNull(body.get("phone")));
-        if (body.containsKey("status")) user.setStatus(Byte.valueOf(String.valueOf(body.get("status"))));
+        if (newStatus != null) user.setStatus(newStatus);
+        user.setUpdatedAt(new Date());
         userMapper.updateByPrimaryKeySelective(user);
+
+        // 目标账号处于停用状态时清空其全部会话；幂等，重试本接口也会再次执行
+        if (newStatus != null && newStatus.byteValue() != 0) {
+            sessionManager.revokeAll(id);
+        }
         return ReturnInformation.of(200, null, "修改成功");
     }
 
-    /** 删除用户（逻辑删除）：需要 user:delete 权限码（仅超级管理员拥有） */
+    /** 删除用户（逻辑删除）：需要 user:delete 权限码；同时作废该用户全部会话 */
     @DeleteMapping("/users/{id}")
     public ReturnInformation delete(@RequestHeader("X-User-Id") Long operatorId,
                                     @PathVariable Long id) {
@@ -142,12 +174,32 @@ public class UserManageController {
             throw new IllegalArgumentException("不能删除当前登录账号");
         }
         SysUser user = userMapper.selectByPrimaryKey(id);
-        if (user == null || Integer.valueOf(1).equals(user.getIsDeleted().intValue())) {
+        if (user == null) {
             throw new IllegalArgumentException("用户不存在");
         }
+        if (Integer.valueOf(1).equals(user.getIsDeleted().intValue())) {
+            // 已删除账号仍清一次会话，支持「上次会话清理失败后重试」幂等
+            sessionManager.revokeAll(id);
+            return ReturnInformation.of(200, null, "删除成功");
+        }
         user.setIsDeleted(Byte.valueOf((byte) 1));
-        userMapper.deleteByPrimaryKey(id);
+        user.setUpdatedAt(new Date());
+        userMapper.updateByPrimaryKeySelective(user);
+        sessionManager.revokeAll(id);
         return ReturnInformation.of(200, null, "删除成功");
+    }
+
+    /** 强制下线：作废该用户全部设备会话，账号本身保持启用 */
+    @PostMapping("/users/{id}/kickout")
+    public ReturnInformation kickout(@RequestHeader("X-User-Id") Long operatorId,
+                                     @PathVariable Long id) {
+        authzService.requirePermission(operatorId, "user:edit");
+        SysUser user = userMapper.selectByPrimaryKey(id);
+        if (user == null) {
+            throw new IllegalArgumentException("用户不存在");
+        }
+        int removed = sessionManager.revokeAll(id);
+        return ReturnInformation.of(200, removed, "已强制下线该用户全部设备");
     }
 
     private String str(Object value) {

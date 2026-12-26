@@ -83,6 +83,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, InfoFilled } from '@element-plus/icons-vue'
 import { userManageApi } from '@/api/userManage'
+import { encryptPassword } from '@/utils/rsa'
 import { useMenuStore } from '@/stores/menu'
 
 const menuStore = useMenuStore()
@@ -145,7 +146,11 @@ async function saveUser() {
       phone: form.phone,
       status: form.status
     }
-    if (!editing.value && form.password) payload.password = form.password
+    if (!editing.value && form.password) {
+      const { value, encrypted } = await encryptPassword(form.password)
+      payload.password = value
+      payload.encrypted = encrypted
+    }
     try {
       if (editing.value) {
         await userManageApi.update(form.id, payload)
