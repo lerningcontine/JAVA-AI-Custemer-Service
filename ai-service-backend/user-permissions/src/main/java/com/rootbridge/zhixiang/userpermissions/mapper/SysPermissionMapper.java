@@ -120,4 +120,24 @@ public interface SysPermissionMapper {
             + "ORDER BY sort_order ASC, id ASC")
     @ResultMap("com.rootbridge.zhixiang.userpermissions.mapper.SysPermissionMapper.BaseResultMap")
     List<SysPermission> selectVisibleGroups();
+
+    /** 按单个角色查询其权限（菜单/按钮/接口），用于登录时选定角色后的授权计算 */
+    @Select("SELECT DISTINCT p.id, p.parent_id, p.perm_code, p.perm_name, p.type, "
+            + "p.path, p.component, p.icon, p.sort_order, p.visible, p.status, "
+            + "p.created_at, p.updated_at "
+            + "FROM sys_permission p "
+            + "JOIN sys_role_permission rp ON rp.perm_id = p.id "
+            + "JOIN sys_role r ON r.id = rp.role_id "
+            + "WHERE rp.role_id = #{roleId} AND p.status = 0 AND r.status = 0 "
+            + "ORDER BY p.sort_order ASC, p.id ASC")
+    @ResultMap("com.rootbridge.zhixiang.userpermissions.mapper.SysPermissionMapper.BaseResultMap")
+    List<SysPermission> selectByRoleId(@Param("roleId") Long roleId);
+
+    /** 查询全部启用权限：超级管理员（ROLE_ADMIN）默认拥有所有权限，无需逐条绑定 */
+    @Select("SELECT id, parent_id, perm_code, perm_name, type, path, component, icon, "
+            + "sort_order, visible, status, created_at, updated_at "
+            + "FROM sys_permission WHERE status = 0 "
+            + "ORDER BY sort_order ASC, id ASC")
+    @ResultMap("com.rootbridge.zhixiang.userpermissions.mapper.SysPermissionMapper.BaseResultMap")
+    List<SysPermission> selectAllActive();
 }

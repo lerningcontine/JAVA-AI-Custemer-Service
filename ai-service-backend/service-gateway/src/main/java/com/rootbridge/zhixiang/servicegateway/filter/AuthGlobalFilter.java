@@ -76,12 +76,31 @@ public class AuthGlobalFilter implements WebFilter {
             return unauthorized(exchange, "INVALID_TOKEN");
         }
 
-        ServerHttpRequest req = exchange.getRequest().mutate()
+        // 进入系统的所选角色（登录 / switch-role 时写入 token claim；旧 token 可能没有）
+        Long roleId = null;
+        String roleCode = null;
+        try {
+            roleId = jwt.getClaim("roleId").asLong();
+            roleCode = jwt.getClaim("roleCode").asString();
+        } catch (Exception ignored) {
+            // claim 缺失或格式异常按无角色处理
+        }
+        ServerHttpRequest.Builder reqBuilder = exchange.getRequest().mutate()
                 .header("X-User-Id", jwt.getSubject())
                 .header("X-Username", jwt.getClaim("username").asString())
                 .header("X-Jti", jti)
-                .header("X-Exp", String.valueOf(jwt.getExpiresAt().getTime() / 1000)) // ③ 供下游算 TTL
-                .build();
+                .header("X-Exp", String.valueOf(jwt.getExpiresAt().getTime() / 1000)); // ③ 供下游算 TTL
+        if (roleId != null && roleCode != null) {
+            reqBuilder.header("X-Role-Id", String.valueOf(roleId))
+                    .header("X-Role-Code", roleCode);
+        } else {
+            // 旧 token 无角色：移除客户端可能伪造的角色头，下游按合并全部角色兼容处理
+            reqBuilder.headers(h -> {
+                h.remove("X-Role-Id");
+                h.remove("X-Role-Code");
+            });
+        }
+        ServerHttpRequest req = reqBuilder.build();
 
         // 白名单会话校验：只有会话仍存在才放行；会话被删除（退出/停用/删除/改密/强制下线）→ 401
         // Redis 访问异常单独包装成 503，不把下游业务异常误判成 token 无效

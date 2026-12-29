@@ -3,9 +3,12 @@ package com.rootbridge.zhixiang.userpermissions.service.impl;
 import cn.hutool.core.util.IdUtil;
 import com.rootbridge.zhixiang.userpermissions.entity.LoginResponse;
 import com.rootbridge.zhixiang.userpermissions.entity.ReturnInformation;
+import com.rootbridge.zhixiang.userpermissions.entity.RoleVO;
+import com.rootbridge.zhixiang.userpermissions.entity.SysRole;
 import com.rootbridge.zhixiang.userpermissions.entity.SysUser;
 import com.rootbridge.zhixiang.userpermissions.entity.SysUserExample;
 import com.rootbridge.zhixiang.userpermissions.entity.SysUserRole;
+import com.rootbridge.zhixiang.userpermissions.mapper.SysRoleMapper;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysUserMapper;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysUserRoleMapper;
 import com.rootbridge.zhixiang.userpermissions.service.PasswordCryptoService;
@@ -19,7 +22,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 
 @Service
 public class UserInfoServiceImpl  implements UserInfoService {
@@ -29,6 +34,9 @@ public class UserInfoServiceImpl  implements UserInfoService {
 
     @Autowired
     private  SysUserRoleMapper sysUserRoleMapper;
+
+    @Autowired
+    private SysRoleMapper sysRoleMapper;
 
     @Value("${default.depTid}")
     private Long  depTid;
@@ -69,9 +77,17 @@ public class UserInfoServiceImpl  implements UserInfoService {
             return ReturnInformation.of(0, null, "用户名或密码错误");
         }
 
+        // 登录成功后返回该账号拥有的全部角色，前端多角色时由用户选择进入系统的角色（再调用 switch-role）
+        List<SysRole> roles = sysRoleMapper.selectActiveRolesByUserId(userInformation.getId());
+        if (roles.isEmpty()) {
+            return ReturnInformation.of(403, null, "账号未分配角色，请联系管理员");
+        }
+        SysRole defaultRole = roles.get(0);
+
         String jti = jwtUtil.newJti();
         Date expiresAt = jwtUtil.computeExpiry();
-        String accessToken = jwtUtil.createToken(userInformation.getId(), userInformation.getUsername(), jti, expiresAt);
+        String accessToken = jwtUtil.createToken(userInformation.getId(), userInformation.getUsername(),
+                defaultRole.getId(), defaultRole.getRoleCode(), jti, expiresAt);
 
         // 白名单会话：登录成功必须先在 Redis 建会话，写入失败不发 token，避免出现「有效 JWT 但无会话」
         boolean sessionCreated = sessionManager.createSession(
@@ -89,9 +105,65 @@ public class UserInfoServiceImpl  implements UserInfoService {
             return ReturnInformation.of(403, null, "账号已禁用");
         }
 
-        LoginResponse resp= new LoginResponse(accessToken, userInformation.getId(), userInformation.getUsername(), userInformation.getNickname());
+        LoginResponse resp = buildLoginResponse(accessToken, userInformation, defaultRole, roles);
 
         return ReturnInformation.of(200, resp, "登陆成功");
+    }
+
+    /** 以指定角色签发新 token 并返回（登录默认角色 / 切换角色共用） */
+    private LoginResponse buildLoginResponse(String accessToken, SysUser user, SysRole currentRole, List<SysRole> roles) {
+        List<RoleVO> roleVOs = new ArrayList<>();
+        for (SysRole r : roles) {
+            roleVOs.add(RoleVO.of(r));
+        }
+        return new LoginResponse(accessToken, user.getId(), user.getUsername(), user.getNickname(),
+                RoleVO.of(currentRole), roleVOs);
+    }
+
+    @Override
+    public ReturnInformation switchRole(Long userId, String oldJti, Long roleId) {
+        if (roleId == null) {
+            return ReturnInformation.of(400, null, "请选择要切换的角色");
+        }
+        SysUser user = sysUserMapper.selectByPrimaryKey(userId);
+        if (user == null
+                || !Byte.valueOf((byte) 0).equals(user.getStatus())
+                || !Byte.valueOf((byte) 0).equals(user.getIsDeleted())) {
+            return ReturnInformation.of(403, null, "账号不存在或已禁用");
+        }
+        SysRole target = sysRoleMapper.selectByPrimaryKey(roleId);
+        if (target == null || !Byte.valueOf((byte) 0).equals(target.getStatus())) {
+            return ReturnInformation.of(400, null, "角色不存在或已停用");
+        }
+        // 只能切换到分配给自己的角色；超级管理员可切换任意正常角色
+        boolean owned = sysRoleMapper.countUserRole(userId, roleId) > 0;
+        boolean isAdmin = sysRoleMapper.countUserRoleByCode(userId, "ROLE_ADMIN") > 0;
+        if (!owned && !isAdmin) {
+            return ReturnInformation.of(403, null, "当前账号未分配该角色");
+        }
+        List<SysRole> roles = new ArrayList<>(sysRoleMapper.selectActiveRolesByUserId(userId));
+        if (roles.stream().noneMatch(r -> roleId.equals(r.getId()))) {
+            roles.add(0, target);
+        }
+
+        String newJti = jwtUtil.newJti();
+        Date expiresAt = jwtUtil.computeExpiry();
+        String accessToken = jwtUtil.createToken(userId, user.getUsername(),
+                target.getId(), target.getRoleCode(), newJti, expiresAt);
+        boolean sessionCreated = sessionManager.createSession(
+                userId, user.getUsername(), newJti, expiresAt.getTime() / 1000);
+        if (!sessionCreated) {
+            return ReturnInformation.of(503, null, "认证服务暂不可用，请稍后重试");
+        }
+        // 新会话建立成功后再吊销旧会话（旧 token 立即失效），避免切换失败导致掉线
+        if (StringUtils.hasText(oldJti)) {
+            try {
+                sessionManager.deleteSession(userId, oldJti);
+            } catch (Exception ignored) {
+                // 旧会话删除失败不影响新 token 使用，旧 jti 到期后自然失效
+            }
+        }
+        return ReturnInformation.of(200, buildLoginResponse(accessToken, user, target, roles), "角色切换成功");
     }
 
     @Override

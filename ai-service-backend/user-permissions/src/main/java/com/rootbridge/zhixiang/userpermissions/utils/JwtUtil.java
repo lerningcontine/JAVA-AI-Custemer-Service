@@ -31,12 +31,14 @@ public class JwtUtil {
         return new Date(System.currentTimeMillis() + expiration);
     }
 
-    /** 签发 Access Token，jti / 过期时间由调用方传入，便于同步写入 Redis 会话记录 */
-    public String createToken(Long userId, String username, String jti, Date expiresAt) {
+    /** 签发 Access Token，jti / 过期时间由调用方传入，便于同步写入 Redis 会话记录；roleId/roleCode 为本次进入系统所选角色 */
+    public String createToken(Long userId, String username, Long roleId, String roleCode, String jti, Date expiresAt) {
         Date now = new Date();
         return JWT.create()
                 .withSubject(String.valueOf(userId))
                 .withClaim("username", username)
+                .withClaim("roleId", roleId)
+                .withClaim("roleCode", roleCode)
                 .withClaim("type", "access")
                 .withJWTId(jti)
                 .withIssuedAt(now)

@@ -5,8 +5,13 @@ export const COMPONENT_MAP = {
   'human-service/index': () => import('@/views/human-service/index.vue'),
   'sessions/index': () => import('@/views/sessions/index.vue'),
   'user-manage/index': () => import('@/views/user-manage/index.vue'),
-  'profile/index': () => import('@/views/profile/index.vue')
+  'profile/index': () => import('@/views/profile/index.vue'),
+  'internal-tools/doc-chunker/index': () => import('@/views/internal-tools/doc-chunker/index.vue'),
+  'internal-tools/rag-knowledge/index': () => import('@/views/internal-tools/rag-knowledge/index.vue')
 }
+
+/** 系统内所有已知业务页面的路径（用于区分「页面不存在」与「当前角色无权限」） */
+export const KNOWN_PAGE_PATHS = Object.keys(COMPONENT_MAP).map((key) => '/' + key.replace(/\/index$/, ''))
 
 /** 把后端菜单树转换成挂在 Layout 下的 vue-router 子路由 */
 export function buildDynamicRoutes(menus) {
@@ -24,6 +29,8 @@ export function buildDynamicRoutes(menus) {
           icon: item.icon,
           permCode: item.permCode,
           group: group.title,
+          // 内部工具等敏感页面：在菜单可见性之外再做一层角色白名单
+          roles: group.permCode === 'group:internal_tool' ? ['ROLE_ADMIN', 'ROLE_MANAGER'] : undefined,
           dynamic: true
         }
       })

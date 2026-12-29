@@ -1,0 +1,39 @@
+# syntax=docker/dockerfile:1.7
+# =============================================================================
+# 向量模型镜像：BAAI/bge-m3 + vLLM Pooling（OpenAI 兼容 /v1/embeddings，固定 1024 维）
+#
+# 目标平台：linux/amd64 + NVIDIA GPU（CUDA），无法在 Apple Silicon 的 Docker 内运行
+#
+# 构建（推荐直接用 build-images.sh）：
+#   docker buildx build --platform linux/amd64 \
+#     -f Dockerfile.embed \
+#     --build-context weights=${VLLM_WEIGHTS_DIR:-$HOME/vllm-models}/BAAI/bge-m3 \
+#     -t ai-customer-service/vllm-embed:bge-m3 --load .
+#
+# 注意：bge-m3 不支持 Matryoshka 截断，调用方不得传 dimensions 参数（否则返回 400）
+# =============================================================================
+
+ARG BASE_IMAGE=docker.m.daocloud.io/vllm/vllm-openai:latest-x86_64-cu129
+FROM --platform=linux/amd64 ${BASE_IMAGE}
+
+LABEL org.opencontainers.image.title="ai-customer-service-vllm-embed" \
+      org.opencontainers.image.description="BAAI/bge-m3 embedding service on vLLM pooling (OpenAI compatible)" \
+      org.opencontainers.image.source="https://github.com/local/AI-Customer-Service-Java" \
+      ai.customer.service.role="embed" \
+      ai.customer.service.model="BAAI/bge-m3"
+
+COPY --from=weights . /models/bge-m3
+
+ENV VLLM_WORKER_MULTIPROC_METHOD=spawn
+
+EXPOSE 8000
+
+ENTRYPOINT ["vllm", "serve"]
+CMD ["/models/bge-m3", \
+     "--served-model-name", "bge-m3", \
+     "--runner", "pooling", \
+     "--host", "0.0.0.0", \
+     "--port", "8000", \
+     "--dtype", "half", \
+     "--max-model-len", "8192", \
+     "--gpu-memory-utilization", "0.20"]

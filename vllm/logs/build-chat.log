@@ -1,0 +1,92 @@
+[weights] Qwen/Qwen3.5-4B 已就绪：/Users/Admin/vllm-models/Qwen/Qwen3.5-4B
+== 构建 chat 镜像：ai-customer-service/vllm-chat:qwen3.5-4b（linux/amd64）==
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile.chat
+#1 transferring dockerfile: 1.88kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1.7
+#2 DONE 3.5s
+
+#3 docker-image://docker.io/docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
+#3 resolve docker.io/docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e 0.0s done
+#3 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 0B / 11.24MB 0.2s
+#3 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 1.05MB / 11.24MB 3.5s
+#3 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 2.10MB / 11.24MB 4.1s
+#3 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 3.15MB / 11.24MB 4.2s
+#3 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 4.19MB / 11.24MB 4.7s
+#3 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 5.24MB / 11.24MB 5.1s
+#3 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 6.29MB / 11.24MB 5.3s
+#3 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 7.34MB / 11.24MB 5.4s
+#3 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 8.39MB / 11.24MB 5.9s
+#3 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 9.44MB / 11.24MB 6.0s
+#3 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 10.49MB / 11.24MB 6.3s
+#3 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 11.24MB / 11.24MB 6.5s
+#3 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 11.24MB / 11.24MB 6.5s done
+#3 extracting sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 0.1s done
+#3 DONE 6.6s
+
+#4 [context weights] load .dockerignore
+#4 DONE 0.0s
+
+#5 [internal] load metadata for docker.m.daocloud.io/vllm/vllm-openai:latest-x86_64-cu129
+#5 ...
+
+#4 [context weights] load .dockerignore
+#4 transferring weights: 2B done
+#4 DONE 0.0s
+
+#5 [internal] load metadata for docker.m.daocloud.io/vllm/vllm-openai:latest-x86_64-cu129
+#5 DONE 0.2s
+
+#6 [internal] load .dockerignore
+#6 transferring context: 78B done
+#6 DONE 0.0s
+
+#7 [stage-0 1/2] FROM docker.m.daocloud.io/vllm/vllm-openai:latest-x86_64-cu129@sha256:be7326dd2f0731b3c49bd7c09975b46323733dcac74757aa5d5ada60acdee217
+#7 resolve docker.m.daocloud.io/vllm/vllm-openai:latest-x86_64-cu129@sha256:be7326dd2f0731b3c49bd7c09975b46323733dcac74757aa5d5ada60acdee217 done
+#7 DONE 0.9s
+
+#8 [context weights] load from client
+#8 transferring weights: 452.28MB 4.9s
+#8 transferring weights: 920.60MB 10.0s
+#8 transferring weights: 1.32GB 15.0s
+#8 transferring weights: 1.75GB 20.0s
+#8 transferring weights: 2.23GB 25.1s
+#8 transferring weights: 2.76GB 30.2s
+#8 transferring weights: 3.26GB 35.3s
+#8 transferring weights: 3.77GB 40.5s
+#8 transferring weights: 4.34GB 45.6s
+#8 transferring weights: 4.88GB 50.7s
+#8 transferring weights: 5.42GB 55.7s
+#8 transferring weights: 5.97GB 60.7s
+#8 transferring weights: 6.54GB 65.8s
+#8 transferring weights: 7.04GB 70.8s
+#8 transferring weights: 7.61GB 75.9s
+#8 transferring weights: 8.21GB 81.1s
+#8 transferring weights: 8.75GB 86.1s
+#8 transferring weights: 9.34GB 91.1s
+#8 transferring weights: 9.94GB 96.2s
+#8 transferring weights: 10.08GB 97.5s done
+#8 DONE 97.6s
+
+#9 [stage-0 2/2] COPY --from=weights . /models/qwen3.5-4b
+#9 DONE 16.4s
+
+#10 exporting to image
+#10 exporting layers
+#10 exporting layers 207.8s done
+#10 exporting manifest sha256:b6f1fb74d517cb3741465554369cee367371b874998b79e833389efbb6de4d5d 0.0s done
+#10 exporting config sha256:0643bb982da37326608fa3708db88277bb2adc2955b0991931a6947767fc5528 0.0s done
+#10 exporting attestation manifest sha256:f963c958b72f31cba509b6e7bf65befdbad5927efe7328d7110947729f07d3ce done
+#10 exporting manifest list sha256:1177886de00bc1e5d6986c087ccdd1b5b4e986aac30209ac9d013c2a0e7a9845 done
+#10 naming to docker.io/ai-customer-service/vllm-chat:qwen3.5-4b done
+#10 DONE 207.9s
+[ok] ai-customer-service/vllm-chat:qwen3.5-4b
+
+== 构建完成 ==
+ai-customer-service/vllm-chat:qwen3.5-4b  19.1GB
+
+下一步（NVIDIA GPU 服务器）：docker compose up -d
+EXIT=0

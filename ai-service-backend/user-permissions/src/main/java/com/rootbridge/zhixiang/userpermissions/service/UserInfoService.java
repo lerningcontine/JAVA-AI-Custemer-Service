@@ -12,6 +12,9 @@ public interface UserInfoService  {
 
     ReturnInformation logout(Long userId, String jti);
 
+    /** 切换当前登录所选角色：吊销旧会话并签发携带新角色的访问令牌 */
+    ReturnInformation switchRole(Long userId, String oldJti, Long roleId);
+
     ReturnInformation changePassword(Long userId, String oldPassword, String newPassword, boolean encrypted);
 
 }

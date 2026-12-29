@@ -9,7 +9,8 @@ USE ai_customer_service;
 INSERT IGNORE INTO sys_role (id, role_code, role_name, description, data_scope, status, sort_order) VALUES
 (1, 'ROLE_ADMIN', '超级管理员', '拥有全部菜单与操作权限', 1, 0, 1),
 (2, 'ROLE_CUSTOMER_SERVICE', '客服', '客服中心与工作台权限', 4, 0, 2),
-(3, 'ROLE_USER', '普通用户', '基础工作台与 AI 对话权限', 4, 0, 3);
+(3, 'ROLE_USER', '普通用户', '基础工作台与 AI 对话权限', 4, 0, 3),
+(5, 'ROLE_HUMAN_AGENT', '人工客服', '仅人工客服工作台权限（不开放 AI 智能客服提问）', 4, 0, 4);
 
 -- 2. 权限（M=菜单分组/页面，B=按钮，A=接口）
 -- 一级 parent_id=0 为侧边栏分组，二级为具体页面菜单
@@ -42,7 +43,9 @@ INSERT IGNORE INTO sys_role_permission (id, role_id, perm_id) VALUES
 (203, 2, 11), (204, 2, 12), (205, 2, 13), (206, 2, 14), (207, 2, 16),
 -- 普通用户：工作台 + AI 对话 + 个人中心
 (301, 3, 1),
-(302, 3, 11), (303, 3, 12), (304, 3, 16);
+(302, 3, 11), (303, 3, 12), (304, 3, 16),
+-- 人工客服：仅人工客服工作台（不授予 ai-chat:view，不能向 AI 提问）
+(501, 5, 13);
 
 -- 4. 用户-角色关联（绑定库中已有 3 个测试用户）
 INSERT IGNORE INTO sys_user_role (id, user_id, role_id) VALUES

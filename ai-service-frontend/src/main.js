@@ -7,7 +7,11 @@ import router, { removeDynamicRoutes } from './router'
 import { useUserStore } from '@/stores/user'
 import { useMenuStore } from '@/stores/menu'
 import { permissionDirective } from '@/directives/permission'
+import { cleanupLegacySlots } from '@/utils/auth'
 import '@/assets/styles/index.css'
+
+// 清理旧版多身份槽位遗留的本地存储（升级后不再使用槽位机制）
+cleanupLegacySlots()
 
 const app = createApp(App)
 const pinia = createPinia()

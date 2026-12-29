@@ -13,7 +13,7 @@ const service = axios.create({
 // 成功码为 200（登录、注册、退出均为 200）
 const SUCCESS_CODES = [200]
 
-// 请求拦截器：JWT 鉴权，网关校验后向下游注入 X-Jti / X-Exp
+// 请求拦截器：JWT 鉴权，网关校验后向下游注入 X-User-Id / X-Jti / X-Role-Id 等
 service.interceptors.request.use(
   (config) => {
     const token = getToken()
@@ -42,10 +42,11 @@ service.interceptors.response.use(
   (error) => {
     const status = error.response?.status
     if (status === 401) {
-      // 凭证无效 / 会话已被删除（退出、停用、删除、改密、踢人）
+      // 凭证无效 / 会话已被删除（退出、停用、删除、改密、踢人、切换角色后旧 token 失效）
+      const skipAuth = !!error.config?.skipAuthRedirect
       clearAuth()
       window.dispatchEvent(new CustomEvent('auth:cleared'))
-      if (!error.config?.skipAuthRedirect && window.location.pathname !== '/login') {
+      if (!skipAuth && window.location.pathname !== '/login') {
         const reason = error.response?.headers?.['x-auth-reason'] || ''
         const tip = {
           SESSION_EXPIRED: '会话已失效，请重新登录'

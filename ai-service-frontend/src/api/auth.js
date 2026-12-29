@@ -4,6 +4,7 @@ import { encryptPassword } from '@/utils/rsa'
 // 用户权限服务（user-permissions），经网关 /user-serv 转发
 export const authApi = {
   // 登录：密码经 RSA 公钥加密后以表单提交；encrypted=true 表示 password 为 Base64 密文
+  // 响应 data 含 accessToken、默认角色 roleId/roleCode/roleName 与角色列表 roles（多角色时前端弹出选择）
   async login(username, password) {
     const { value, encrypted } = await encryptPassword(password)
     const params = new URLSearchParams()
@@ -13,6 +14,10 @@ export const authApi = {
     return request.post('/user_into/login', params, {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }
     })
+  },
+  // 切换进入系统的角色：以当前 token 调用，roleId 须已分配给该账号；返回新的 accessToken 与角色信息（旧 token 立即失效）
+  switchRole(roleId) {
+    return request.post('/user_into/switch-role', null, { params: { roleId } })
   },
   // 注册：后端用 @RequestBody 接收 SysUser JSON；passwordHash 经 RSA 加密，encrypted 走 query 参数
   async register(data) {

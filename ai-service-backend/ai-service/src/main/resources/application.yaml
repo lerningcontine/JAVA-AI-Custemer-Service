@@ -1,3 +1,35 @@
+server:
+  port: 8022
+
 spring:
   application:
-    name: user-permissions
+    name: ai-service
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:vllm}
+  # 会话记忆持久化（MySQL 主存储 + Redis 缓存）；库不可用时服务仍可启动，问答自动降级为无持久化
+  datasource:
+    url: ${CHAT_DB_URL:jdbc:mysql://127.0.0.1:3308/ai_customer_service?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true}
+    username: ${CHAT_DB_USER:root}
+    password: ${CHAT_DB_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      pool-name: chat-memory-pool
+      # MySQL 暂不可用时不阻断 ai-service 启动，首次使用时再按 connection-timeout 探测
+      initialization-fail-timeout: -1
+      connection-timeout: 3000
+      maximum-pool-size: 8
+      minimum-idle: 1
+  data:
+    redis:
+      host: ${CHAT_REDIS_HOST:127.0.0.1}
+      port: ${CHAT_REDIS_PORT:6379}
+      password: ${CHAT_REDIS_PASSWORD:123456}
+      database: ${CHAT_REDIS_DATABASE:1}
+      timeout: 2s
+      connect-timeout: 2s
+      lettuce:
+        pool:
+          enabled: true
+          max-active: 8
+          max-idle: 4
+          min-idle: 0

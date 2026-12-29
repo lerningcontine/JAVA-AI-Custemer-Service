@@ -48,6 +48,14 @@ public class UserInfo {
         return userInfoService.logout(userId, jti);
     }
 
+    /** 切换进入系统的角色：按新角色重新签发 token（旧 token 立即失效），角色须已分配给当前账号 */
+    @PostMapping("/switch-role")
+    public ReturnInformation switchRole(@RequestHeader("X-User-Id") Long userId,
+                                        @RequestHeader("X-Jti") String jti,
+                                        @RequestParam("roleId") Long roleId) {
+        return userInfoService.switchRole(userId, jti, roleId);
+    }
+
     /** 修改密码：更新密码后作废该用户全部会话，下一次请求起旧 token 全部失效 */
     @PostMapping("/change-password")
     public ReturnInformation changePassword(@RequestHeader("X-User-Id") Long userId,
