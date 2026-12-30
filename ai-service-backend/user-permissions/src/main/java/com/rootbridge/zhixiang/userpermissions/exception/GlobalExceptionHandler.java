@@ -27,4 +27,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ReturnInformation.of(400, null, e.getMessage()));
     }
+
+    /** SessionManager 在 Redis 读写失败时抛出，返回 503 让调用方可重试 */
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ReturnInformation> handleIllegalState(IllegalStateException e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ReturnInformation.of(503, null, e.getMessage()));
+    }
 }

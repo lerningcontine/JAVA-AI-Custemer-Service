@@ -166,7 +166,7 @@ async function handleRegister() {
     loading.value = true
     try {
       const { username, email, password, nickname, phone } = form
-      // 后端 SysUser 用 passwordHash 字段接收明文密码，Service 内部再做 BCrypt 加密
+      // 密码由 api 层用后端 RSA 公钥加密后提交，后端私钥解密后再做 BCrypt
       await userStore.register({
         username,
         passwordHash: password,

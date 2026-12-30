@@ -1,0 +1,80 @@
+# vLLM 生产接入 profile：java -jar ai-service.jar --spring.profiles.active=vllm
+server:
+  port: 8022
+
+spring:
+  application:
+    name: ai-service
+  mvc:
+    # AI 智能客服 SSE 流式回答最长 4 分钟（需 ≥ ChatController.STREAM_TIMEOUT_MS）
+    async:
+      request-timeout: 240000
+
+vllm:
+  chat:
+    base-url: ${VLLM_CHAT_BASE_URL:http://127.0.0.1:8000}
+    # 与 vllm/start-mac.sh 的 --served-model-name 一致（本机 Qwen3.5-4B MLX 4bit）
+    model: ${VLLM_CHAT_MODEL:qwen3.5-4b}
+    api-key: ${VLLM_API_KEY:}
+    temperature: 0.2
+    max-tokens: 1024
+    # Qwen3.5 默认开启 thinking；关闭后直接输出答案，避免思考过程占满 max-tokens
+    enable-thinking: ${VLLM_CHAT_ENABLE_THINKING:false}
+    # 智能客服多轮对话最多携带的历史消息条数
+    history-max-messages: ${VLLM_CHAT_HISTORY_MAX:12}
+    connect-timeout: 5s
+    read-timeout: 120s
+  embed:
+    base-url: ${VLLM_EMBED_BASE_URL:http://127.0.0.1:8001}
+    # 与 docker-compose.yml 的 VLLM_EMBED_SERVED_NAME 一致
+    model: ${VLLM_EMBED_MODEL:bge-m3}
+    api-key: ${VLLM_API_KEY:}
+    # bge-m3 固定输出 1024 维，对应 Milvus FLOAT_VECTOR(1024) + COSINE
+    expected-dimension: 1024
+    connect-timeout: 5s
+    read-timeout: 60s
+
+# 向量知识库（切块上传 / 检索）使用参数
+rag:
+  batch-size: 32
+  top-k: 5
+  candidate-limit: 50
+  score-threshold: 0.35
+  max-input-tokens: 8192
+  normalize: true
+  auth-base-url: ${USER_PERMISSIONS_BASE_URL:http://127.0.0.1:8010}
+  allowed-roles:
+    - ROLE_ADMIN
+    - ROLE_MANAGER
+  categories:
+    - 军工
+    - 个人资料
+    - 公司资料
+    - 项目资料
+  # 知识类型与旧版内存向量快照目录（Milvus 模式下仅保留类型 JSON 与旧数据迁移用）
+  data-dir: ${RAG_DATA_DIR:${user.home}/.ai-service/rag}
+  # 向量库：默认使用 Milvus（cd ~/milvus && docker compose up -d 启动）；RAG_MILVUS_ENABLED=false 可退回进程内实现
+  milvus:
+    enabled: ${RAG_MILVUS_ENABLED:true}
+    uri: ${MILVUS_URI:http://127.0.0.1:19530}
+    token: ${MILVUS_TOKEN:}
+    database: ${MILVUS_DATABASE:default}
+    collection: ${MILVUS_COLLECTION:ai_knowledge_chunks}
+    dimension: ${MILVUS_DIMENSION:1024}
+    connect-timeout-ms: 10000
+    connect-retries: 10
+    connect-retry-interval-ms: 2000
+
+# AI 智能客服会话记忆（MySQL 持久化 + Redis 缓存；连接配置见 application.yaml 的 spring.datasource / spring.data.redis）
+chat:
+  memory:
+    enabled: ${CHAT_MEMORY_ENABLED:true}
+    redis-enabled: ${CHAT_MEMORY_REDIS_ENABLED:true}
+    # 每用户会话列表最多返回条数
+    session-list-limit: 50
+    # 会话详情最多返回最近消息条数
+    session-messages-limit: 200
+    # 每个会话最多保留的消息条数（超出时裁剪最旧消息）
+    max-messages-per-session: 200
+    # Redis 缓存 TTL（秒）
+    cache-ttl-seconds: 86400

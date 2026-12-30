@@ -107,7 +107,8 @@ public interface SysUserMapper {
      */
     @Select("<script>"
             + "SELECT u.id, u.username, u.nickname, u.email, u.phone, u.status, u.dept_id, u.created_at, "
-            + "COALESCE(GROUP_CONCAT(DISTINCT r.role_name ORDER BY r.id SEPARATOR '、'), '未分配角色') AS role_name "
+            + "COALESCE(GROUP_CONCAT(DISTINCT r.role_name SEPARATOR '、'), '未分配角色') AS role_name, "
+            + "COALESCE(GROUP_CONCAT(DISTINCT r.id SEPARATOR ','), '') AS role_ids "
             + "FROM sys_user u "
             + "LEFT JOIN sys_user_role ur ON ur.user_id = u.id "
             + "LEFT JOIN sys_role r ON r.id = ur.role_id AND r.status = 0 "
@@ -125,7 +126,8 @@ public interface SysUserMapper {
             @Result(column = "status", property = "status"),
             @Result(column = "dept_id", property = "deptId"),
             @Result(column = "created_at", property = "createdAt"),
-            @Result(column = "role_name", property = "roleName")
+            @Result(column = "role_name", property = "roleName"),
+            @Result(column = "role_ids", property = "roleIds")
     })
     List<UserVO> selectUsersByScope(@Param("userId") Long userId, @Param("dataScope") Integer dataScope);
 }

@@ -1,0 +1,149 @@
+{
+  "total_files": 14,
+  "success_count": 14,
+  "failure_count": 0,
+  "elapsed_ms": 302,
+  "documents": [
+    {
+      "file_name": "个人简历-01-Java后端开发工程师.docx",
+      "file_type": "docx",
+      "doc_id": "397f8536a080a3e1",
+      "blocks": 42,
+      "tables": 3,
+      "chars": 1822,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    },
+    {
+      "file_name": "个人简历-02-大模型算法工程师.docx",
+      "file_type": "docx",
+      "doc_id": "e408754372faea31",
+      "blocks": 40,
+      "tables": 3,
+      "chars": 1585,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    },
+    {
+      "file_name": "个人简历-03-前端开发工程师.docx",
+      "file_type": "docx",
+      "doc_id": "ba10a68546ef10a5",
+      "blocks": 39,
+      "tables": 3,
+      "chars": 1509,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    },
+    {
+      "file_name": "个人简历-04-AI产品经理.docx",
+      "file_type": "docx",
+      "doc_id": "80b95334c72ecfb3",
+      "blocks": 40,
+      "tables": 3,
+      "chars": 1445,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    },
+    {
+      "file_name": "个人简历-05-测试开发工程师.docx",
+      "file_type": "docx",
+      "doc_id": "f8e4491e686d2705",
+      "blocks": 39,
+      "tables": 3,
+      "chars": 1489,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    },
+    {
+      "file_name": "个人简历-06-运维DevOps工程师.docx",
+      "file_type": "docx",
+      "doc_id": "20cb6737325e4424",
+      "blocks": 40,
+      "tables": 3,
+      "chars": 1490,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    },
+    {
+      "file_name": "个人简历-07-数据分析师.docx",
+      "file_type": "docx",
+      "doc_id": "75f8a65b82585b78",
+      "blocks": 39,
+      "tables": 3,
+      "chars": 1367,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    },
+    {
+      "file_name": "个人简历-08-UIUX设计师.docx",
+      "file_type": "docx",
+      "doc_id": "6fdfbb4bf63a1d0a",
+      "blocks": 39,
+      "tables": 3,
+      "chars": 1400,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    },
+    {
+      "file_name": "个人简历-09-项目经理.docx",
+      "file_type": "docx",
+      "doc_id": "3c69c934a633028e",
+      "blocks": 41,
+      "tables": 3,
+      "chars": 1425,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    },
+    {
+      "file_name": "个人简历-10-客户成功运营经理.docx",
+      "file_type": "docx",
+      "doc_id": "32862abe4ea6d44c",
+      "blocks": 39,
+      "tables": 3,
+      "chars": 1352,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    },
+    {
+      "file_name": "公司产品信息-内容安全大模型项目.docx",
+      "file_type": "docx",
+      "doc_id": "c9a2583f325baf94",
+      "blocks": 99,
+      "tables": 14,
+      "chars": 8563,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    },
+    {
+      "file_name": "公司信息介绍.docx",
+      "file_type": "docx",
+      "doc_id": "f8691c637046fbc5",
+      "blocks": 88,
+      "tables": 10,
+      "chars": 5468,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    },
+    {
+      "file_name": "公司规章制度.docx",
+      "file_type": "docx",
+      "doc_id": "3f1b009aaca062db",
+      "blocks": 166,
+      "tables": 4,
+      "chars": 9192,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    },
+    {
+      "file_name": "内容安全大模型项目实施方案.docx",
+      "file_type": "docx",
+      "doc_id": "82419ad5a52f9e26",
+      "blocks": 261,
+      "tables": 36,
+      "chars": 20705,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    }
+  ],
+  "failures": []
+}

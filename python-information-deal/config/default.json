@@ -1,0 +1,17 @@
+{
+  "recursive": true,
+  "include": ["*.docx", "*.pdf", "*.md", "*.markdown"],
+  "exclude": ["~$*", "*.tmp", "manifest.json"],
+  "clean_text": true,
+  "remove_repeated_headers": true,
+  "chunking": true,
+  "chunk_max_chars": 900,
+  "chunk_overlap": 100,
+  "pdf_backend": "auto",
+  "docx_backend": "auto",
+  "output_format": "all",
+  "output_dir": "extracted",
+  "write_manifest": true,
+  "encoding_fallback": "utf-8",
+  "max_file_mb": 100
+}

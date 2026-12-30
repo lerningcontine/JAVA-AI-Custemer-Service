@@ -1,0 +1,41 @@
+# syntax=docker/dockerfile:1.7
+# =============================================================================
+# 问答模型镜像：Qwen3.5-4B（BF16）+ vLLM OpenAI 兼容服务（/v1/chat/completions）
+#
+# 目标平台：linux/amd64 + NVIDIA GPU（CUDA），无法在 Apple Silicon 的 Docker 内运行
+#           （Mac 本地请继续使用 vllm-metal / start-mac.sh）
+#
+# 构建（推荐直接用 build-images.sh）：
+#   docker buildx build --platform linux/amd64 \
+#     -f Dockerfile.chat \
+#     --build-context weights=${VLLM_WEIGHTS_DIR:-$HOME/vllm-models}/Qwen/Qwen3.5-4B \
+#     -t ai-customer-service/vllm-chat:qwen3.5-4b --load .
+#
+# 注意：这里必须用 HF 的 BF16 权重（Qwen/Qwen3.5-4B），
+#      不能用 Mac 上的 mlx-community/Qwen3.5-4B-MLX-4bit（MLX 量化格式 CUDA 版 vLLM 不支持）
+# =============================================================================
+
+ARG BASE_IMAGE=docker.m.daocloud.io/vllm/vllm-openai:latest-x86_64-cu129
+FROM --platform=linux/amd64 ${BASE_IMAGE}
+
+LABEL org.opencontainers.image.title="ai-customer-service-vllm-chat" \
+      org.opencontainers.image.description="Qwen3.5-4B chat service on vLLM (OpenAI compatible)" \
+      org.opencontainers.image.source="https://github.com/local/AI-Customer-Service-Java" \
+      ai.customer.service.role="chat" \
+      ai.customer.service.model="Qwen3.5-4B"
+
+# 权重随镜像打包，运行期不再访问 Hugging Face（受控网络/无外网环境可直接起）
+COPY --from=weights . /models/qwen3.5-4b
+
+ENV VLLM_WORKER_MULTIPROC_METHOD=spawn
+
+EXPOSE 8000
+
+ENTRYPOINT ["vllm", "serve"]
+CMD ["/models/qwen3.5-4b", \
+     "--served-model-name", "qwen3.5-4b", \
+     "--host", "0.0.0.0", \
+     "--port", "8000", \
+     "--dtype", "bfloat16", \
+     "--max-model-len", "32768", \
+     "--gpu-memory-utilization", "0.90"]

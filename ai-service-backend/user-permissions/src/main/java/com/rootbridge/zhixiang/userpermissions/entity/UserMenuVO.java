@@ -11,4 +11,6 @@ public class UserMenuVO {
     private List<MenuVO> menus = new ArrayList<>();
     private List<String> permissions = new ArrayList<>();
     private List<String> roles = new ArrayList<>();
+    /** 当前进入系统所选角色（旧 token 未携带角色时为空） */
+    private RoleVO currentRole;
 }

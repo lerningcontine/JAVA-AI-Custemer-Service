@@ -1,0 +1,99 @@
+{
+  "total_files": 9,
+  "success_count": 9,
+  "failure_count": 0,
+  "elapsed_ms": 1434,
+  "documents": [
+    {
+      "file_name": "JWT深入理解.md",
+      "file_type": "md",
+      "doc_id": "d5d253ab7b75dd78",
+      "blocks": 215,
+      "tables": 13,
+      "chars": 15779,
+      "extractor": "markdown-stdlib",
+      "warnings": []
+    },
+    {
+      "file_name": "ai-informertion-table.md",
+      "file_type": "md",
+      "doc_id": "36cdc7526576e689",
+      "blocks": 1,
+      "tables": 0,
+      "chars": 10,
+      "extractor": "markdown-stdlib",
+      "warnings": []
+    },
+    {
+      "file_name": "user-table.md",
+      "file_type": "md",
+      "doc_id": "80c8d6437bac4cc1",
+      "blocks": 57,
+      "tables": 6,
+      "chars": 6774,
+      "extractor": "markdown-stdlib",
+      "warnings": []
+    },
+    {
+      "file_name": "dynamic-menu-design.md",
+      "file_type": "md",
+      "doc_id": "0cfb30292e575e77",
+      "blocks": 103,
+      "tables": 5,
+      "chars": 9928,
+      "extractor": "markdown-stdlib",
+      "warnings": []
+    },
+    {
+      "file_name": "login-token-design-2.md",
+      "file_type": "md",
+      "doc_id": "dac26bba6d5d2dee",
+      "blocks": 160,
+      "tables": 13,
+      "chars": 24412,
+      "extractor": "markdown-stdlib",
+      "warnings": []
+    },
+    {
+      "file_name": "login-token-design.md",
+      "file_type": "md",
+      "doc_id": "8a82d437fbb07b6f",
+      "blocks": 152,
+      "tables": 16,
+      "chars": 21114,
+      "extractor": "markdown-stdlib",
+      "warnings": []
+    },
+    {
+      "file_name": "day1.md",
+      "file_type": "md",
+      "doc_id": "88e4c980ffd77a18",
+      "blocks": 84,
+      "tables": 0,
+      "chars": 4167,
+      "extractor": "markdown-stdlib",
+      "warnings": []
+    },
+    {
+      "file_name": "企业档案资料客服系统需求规格说明书-Milvus版.docx",
+      "file_type": "docx",
+      "doc_id": "91a0c098baf256bf",
+      "blocks": 272,
+      "tables": 31,
+      "chars": 24165,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    },
+    {
+      "file_name": "企业档案资料客服系统需求规格说明书.docx",
+      "file_type": "docx",
+      "doc_id": "83f8db163aa9a55c",
+      "blocks": 262,
+      "tables": 28,
+      "chars": 20949,
+      "extractor": "docx-python-docx",
+      "warnings": []
+    }
+  ],
+  "failures": []
+}

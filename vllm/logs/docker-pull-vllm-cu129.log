@@ -1,0 +1,79 @@
+latest-x86_64-cu129: Pulling from vllm/vllm-openai
+e87500e69896: Pulling fs layer
+6d2bf91072cf: Pulling fs layer
+0d8abac6b115: Pulling fs layer
+cb6c5a0e18cd: Pulling fs layer
+572dfd9614cc: Pulling fs layer
+9d306a148bcd: Pulling fs layer
+309717a47073: Pulling fs layer
+e3bd365bcf05: Pulling fs layer
+c492edf2f7dd: Pulling fs layer
+95c7a4356875: Pulling fs layer
+1eaa7fac6ac9: Pulling fs layer
+412c2a7cd73f: Pulling fs layer
+b0412f3f4efa: Pulling fs layer
+4811000b8cd7: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+e514e228db82: Pulling fs layer
+2a281eafb131: Pulling fs layer
+91898e367e1f: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+02559cd4bc8d: Pulling fs layer
+5f047c4be717: Pulling fs layer
+6e8af4fd0a07: Pulling fs layer
+244956e642fc: Pulling fs layer
+c16edc057c60: Pulling fs layer
+244956e642fc: Pulling fs layer
+76f24ce7ec26: Pulling fs layer
+542f8162a2e5: Pulling fs layer
+995efd0b979d: Pulling fs layer
+2cd52cbb1ebe: Pulling fs layer
+da2651d1c6b3: Pulling fs layer
+742ac211e1f0: Pulling fs layer
+067869a57bf4: Pulling fs layer
+9f431aa3cb7e: Pulling fs layer
+1154b52a68a9: Pulling fs layer
+644e9b203583: Pulling fs layer
+dc8c1b6354e6: Pulling fs layer
+c43fb67abcd3: Pulling fs layer
+02071c93ab67: Pulling fs layer
+082c4a9ce9fb: Pulling fs layer
+b895cb0ac09a: Pulling fs layer
+4f4fb700ef54: Already exists
+02071c93ab67: Download complete
+742ac211e1f0: Download complete
+91898e367e1f: Download complete
+244956e642fc: Download complete
+0d8abac6b115: Download complete
+e514e228db82: Download complete
+c43fb67abcd3: Download complete
+c16edc057c60: Download complete
+9f431aa3cb7e: Download complete
+b0412f3f4efa: Download complete
+da2651d1c6b3: Download complete
+1154b52a68a9: Download complete
+dc8c1b6354e6: Download complete
+c492edf2f7dd: Download complete
+995efd0b979d: Download complete
+082c4a9ce9fb: Download complete
+e3bd365bcf05: Download complete
+6d2bf91072cf: Download complete
+5f047c4be717: Download complete
+2cd52cbb1ebe: Download complete
+1eaa7fac6ac9: Download complete
+6e8af4fd0a07: Download complete
+412c2a7cd73f: Download complete
+cb6c5a0e18cd: Download complete
+9d306a148bcd: Download complete
+644e9b203583: Download complete
+b895cb0ac09a: Download complete
+e87500e69896: Download complete
+e87500e69896: Pull complete
+644e9b203583: Pull complete
+02559cd4bc8d: Download complete
+02559cd4bc8d: Pull complete
+91898e367e1f: Pull complete
+9f431aa3cb7e: Pull complete
+2cd52cbb1ebe: Pull complete
+6e8af4fd0a07: Pull complete
+2a281eafb131: Download complete

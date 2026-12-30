@@ -6,6 +6,30 @@ spring:
       server:
         webflux:
           routes:
+          # 内部工具独立服务：必须放在 /user-serv/** 泛匹配之前
+          # /user-serv/doc-tool/api/extract -> StripPrefix=2 -> http://localhost:8020/api/extract
+          - id: document_tool
+            uri: http://localhost:8020
+            predicates:
+              - Path=/user-serv/doc-tool/**
+            filters:
+              - StripPrefix=2
+          # 向量知识库服务：必须放在 /user-serv/** 泛匹配之前
+          # /user-serv/ai-serv/api/knowledge/index -> StripPrefix=2 -> http://localhost:8022/api/knowledge/index
+          - id: ai_service
+            uri: http://localhost:8022
+            predicates:
+              - Path=/user-serv/ai-serv/**
+            filters:
+              - StripPrefix=2
+          # 人工客服工作台/客户侧查询：必须放在 /user-serv/** 泛匹配之前
+          # /user-serv/human-serv/api/agent/overview -> StripPrefix=2 -> http://localhost:8030/api/agent/overview
+          - id: human_customer_service
+            uri: http://localhost:8030
+            predicates:
+              - Path=/user-serv/human-serv/**
+            filters:
+              - StripPrefix=2
           - id: user_permissions
             uri: http://localhost:8010
             predicates:

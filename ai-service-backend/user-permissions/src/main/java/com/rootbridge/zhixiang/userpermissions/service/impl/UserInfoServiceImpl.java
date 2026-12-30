@@ -3,11 +3,16 @@ package com.rootbridge.zhixiang.userpermissions.service.impl;
 import cn.hutool.core.util.IdUtil;
 import com.rootbridge.zhixiang.userpermissions.entity.LoginResponse;
 import com.rootbridge.zhixiang.userpermissions.entity.ReturnInformation;
+import com.rootbridge.zhixiang.userpermissions.entity.RoleVO;
+import com.rootbridge.zhixiang.userpermissions.entity.SysRole;
 import com.rootbridge.zhixiang.userpermissions.entity.SysUser;
 import com.rootbridge.zhixiang.userpermissions.entity.SysUserExample;
 import com.rootbridge.zhixiang.userpermissions.entity.SysUserRole;
+import com.rootbridge.zhixiang.userpermissions.mapper.SysRoleMapper;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysUserMapper;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysUserRoleMapper;
+import com.rootbridge.zhixiang.userpermissions.service.PasswordCryptoService;
+import com.rootbridge.zhixiang.userpermissions.service.SessionManager;
 import com.rootbridge.zhixiang.userpermissions.service.UserInfoService;
 import com.rootbridge.zhixiang.userpermissions.utils.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +22,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 
 @Service
 public class UserInfoServiceImpl  implements UserInfoService {
@@ -27,6 +34,9 @@ public class UserInfoServiceImpl  implements UserInfoService {
 
     @Autowired
     private  SysUserRoleMapper sysUserRoleMapper;
+
+    @Autowired
+    private SysRoleMapper sysRoleMapper;
 
     @Value("${default.depTid}")
     private Long  depTid;
@@ -41,13 +51,21 @@ public class UserInfoServiceImpl  implements UserInfoService {
     @Autowired
     private JwtUtil jwtUtil;
 
+    @Autowired
+    private SessionManager sessionManager;
+
+    @Autowired
+    private PasswordCryptoService passwordCryptoService;
+
 
     @Override
-    public ReturnInformation Login(String username, String password) {
-        System.out.println("进入登陆service");
+    public ReturnInformation Login(String username, String password, boolean encrypted) {
         if(!StringUtils.hasText(username) ) return ReturnInformation.of(0, null, "用户名不能为空");
 
         if(!StringUtils.hasText(password)) return ReturnInformation.of(0, null, "密码不能为空");
+
+        // 前端用 RSA 公钥加密密码（encrypted=true）时先解密；明文提交时原样返回
+        password = passwordCryptoService.resolvePassword(password, encrypted);
 
         SysUser userInformation =  sysUserMapper.selectByUserName(username);
 
@@ -55,20 +73,102 @@ public class UserInfoServiceImpl  implements UserInfoService {
 
         if(!Byte.valueOf((byte) 0).equals(userInformation.getStatus()) || !Byte.valueOf((byte) 0).equals(userInformation.getIsDeleted())) return ReturnInformation.of(403, null, "账号已禁用");
 
-        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        if (!passwordEncoder.matches(password, userInformation.getPasswordHash())) {
+            return ReturnInformation.of(0, null, "用户名或密码错误");
+        }
 
-        if (!encoder.matches(password, userInformation.getPasswordHash()))  return ReturnInformation.of(0, userInformation, "用户名或密码错误");
+        // 登录成功后返回该账号拥有的全部角色，前端多角色时由用户选择进入系统的角色（再调用 switch-role）
+        List<SysRole> roles = sysRoleMapper.selectActiveRolesByUserId(userInformation.getId());
+        if (roles.isEmpty()) {
+            return ReturnInformation.of(403, null, "账号未分配角色，请联系管理员");
+        }
+        SysRole defaultRole = roles.get(0);
 
-        String accessToken = jwtUtil.createToken(userInformation.getId(), userInformation.getUsername());
+        String jti = jwtUtil.newJti();
+        Date expiresAt = jwtUtil.computeExpiry();
+        String accessToken = jwtUtil.createToken(userInformation.getId(), userInformation.getUsername(),
+                defaultRole.getId(), defaultRole.getRoleCode(), jti, expiresAt);
 
-        LoginResponse resp= new LoginResponse(accessToken, userInformation.getId(), userInformation.getUsername(), userInformation.getNickname());
+        // 白名单会话：登录成功必须先在 Redis 建会话，写入失败不发 token，避免出现「有效 JWT 但无会话」
+        boolean sessionCreated = sessionManager.createSession(
+                userInformation.getId(), userInformation.getUsername(), jti, expiresAt.getTime() / 1000);
+        if (!sessionCreated) {
+            return ReturnInformation.of(503, null, "认证服务暂不可用，请稍后重试");
+        }
+
+        // 并发兜底：写会话期间账号可能刚好被停用/删除，此时撤销刚建的会话并拒绝登录
+        SysUser latest = sysUserMapper.selectByPrimaryKey(userInformation.getId());
+        if (latest == null
+                || !Byte.valueOf((byte) 0).equals(latest.getStatus())
+                || !Byte.valueOf((byte) 0).equals(latest.getIsDeleted())) {
+            sessionManager.deleteSession(userInformation.getId(), jti);
+            return ReturnInformation.of(403, null, "账号已禁用");
+        }
+
+        LoginResponse resp = buildLoginResponse(accessToken, userInformation, defaultRole, roles);
 
         return ReturnInformation.of(200, resp, "登陆成功");
     }
 
+    /** 以指定角色签发新 token 并返回（登录默认角色 / 切换角色共用） */
+    private LoginResponse buildLoginResponse(String accessToken, SysUser user, SysRole currentRole, List<SysRole> roles) {
+        List<RoleVO> roleVOs = new ArrayList<>();
+        for (SysRole r : roles) {
+            roleVOs.add(RoleVO.of(r));
+        }
+        return new LoginResponse(accessToken, user.getId(), user.getUsername(), user.getNickname(),
+                RoleVO.of(currentRole), roleVOs);
+    }
+
+    @Override
+    public ReturnInformation switchRole(Long userId, String oldJti, Long roleId) {
+        if (roleId == null) {
+            return ReturnInformation.of(400, null, "请选择要切换的角色");
+        }
+        SysUser user = sysUserMapper.selectByPrimaryKey(userId);
+        if (user == null
+                || !Byte.valueOf((byte) 0).equals(user.getStatus())
+                || !Byte.valueOf((byte) 0).equals(user.getIsDeleted())) {
+            return ReturnInformation.of(403, null, "账号不存在或已禁用");
+        }
+        SysRole target = sysRoleMapper.selectByPrimaryKey(roleId);
+        if (target == null || !Byte.valueOf((byte) 0).equals(target.getStatus())) {
+            return ReturnInformation.of(400, null, "角色不存在或已停用");
+        }
+        // 只能切换到分配给自己的角色；超级管理员可切换任意正常角色
+        boolean owned = sysRoleMapper.countUserRole(userId, roleId) > 0;
+        boolean isAdmin = sysRoleMapper.countUserRoleByCode(userId, "ROLE_ADMIN") > 0;
+        if (!owned && !isAdmin) {
+            return ReturnInformation.of(403, null, "当前账号未分配该角色");
+        }
+        List<SysRole> roles = new ArrayList<>(sysRoleMapper.selectActiveRolesByUserId(userId));
+        if (roles.stream().noneMatch(r -> roleId.equals(r.getId()))) {
+            roles.add(0, target);
+        }
+
+        String newJti = jwtUtil.newJti();
+        Date expiresAt = jwtUtil.computeExpiry();
+        String accessToken = jwtUtil.createToken(userId, user.getUsername(),
+                target.getId(), target.getRoleCode(), newJti, expiresAt);
+        boolean sessionCreated = sessionManager.createSession(
+                userId, user.getUsername(), newJti, expiresAt.getTime() / 1000);
+        if (!sessionCreated) {
+            return ReturnInformation.of(503, null, "认证服务暂不可用，请稍后重试");
+        }
+        // 新会话建立成功后再吊销旧会话（旧 token 立即失效），避免切换失败导致掉线
+        if (StringUtils.hasText(oldJti)) {
+            try {
+                sessionManager.deleteSession(userId, oldJti);
+            } catch (Exception ignored) {
+                // 旧会话删除失败不影响新 token 使用，旧 jti 到期后自然失效
+            }
+        }
+        return ReturnInformation.of(200, buildLoginResponse(accessToken, user, target, roles), "角色切换成功");
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ReturnInformation Register(SysUser sysUser) {
+    public ReturnInformation Register(SysUser sysUser, boolean encrypted) {
 
         if(sysUser == null) return ReturnInformation.of(0, null, "输入参数不能为空");
         String username = sysUser.getUsername() == null ? "" : sysUser.getUsername().trim();
@@ -77,6 +177,9 @@ public class UserInfoServiceImpl  implements UserInfoService {
         if (!StringUtils.hasText(username) || !StringUtils.hasText(rawPassword)) {
             return ReturnInformation.of(0, null, "用户名或密码不能为空");
         }
+
+        // encrypted=true 时 passwordHash 里是 RSA 密文，先解密再做长度等校验
+        rawPassword = passwordCryptoService.resolvePassword(rawPassword, encrypted);
 
         if((rawPassword).length()<6 || rawPassword.length()>20) return  ReturnInformation.of(0, null, "密码长度不符合规范");
 
@@ -112,6 +215,45 @@ public class UserInfoServiceImpl  implements UserInfoService {
         sysUserRoleMapper.insertSelective(userRole);
         // 唯一键冲突抛出 DuplicateKeyException，由 @Transactional 回滚并由 GlobalExceptionHandler 返回 409
         return ReturnInformation.of(200, null, "注册成功");
+    }
+
+    @Override
+    public ReturnInformation logout(Long userId, String jti) {
+        if (!StringUtils.hasText(jti)) {
+            return ReturnInformation.of(400, null, "缺少会话标识");
+        }
+        sessionManager.deleteSession(userId, jti);
+        return ReturnInformation.of(200, null, "退出成功");
+    }
+
+    @Override
+    public ReturnInformation changePassword(Long userId, String oldPassword, String newPassword, boolean encrypted) {
+        if (!StringUtils.hasText(oldPassword) || !StringUtils.hasText(newPassword)) {
+            return ReturnInformation.of(400, null, "原密码和新密码不能为空");
+        }
+        oldPassword = passwordCryptoService.resolvePassword(oldPassword, encrypted);
+        newPassword = passwordCryptoService.resolvePassword(newPassword, encrypted);
+        if (newPassword.length() < 6 || newPassword.length() > 20) {
+            return ReturnInformation.of(400, null, "新密码长度需为 6~20 位");
+        }
+        SysUser user = sysUserMapper.selectByPrimaryKey(userId);
+        if (user == null || !Byte.valueOf((byte) 0).equals(user.getIsDeleted())) {
+            return ReturnInformation.of(404, null, "用户不存在");
+        }
+        if (!passwordEncoder.matches(oldPassword, user.getPasswordHash())) {
+            return ReturnInformation.of(400, null, "原密码错误");
+        }
+        if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
+            return ReturnInformation.of(400, null, "新密码不能与原密码相同");
+        }
+        SysUser update = new SysUser();
+        update.setId(userId);
+        update.setPasswordHash(passwordEncoder.encode(newPassword));
+        update.setUpdatedAt(new Date());
+        sysUserMapper.updateByPrimaryKeySelective(update);
+        // 改密后作废该用户所有会话（含当前设备）：本次请求已过网关，正常返回 200，下一次请求起旧 token 全部 401
+        sessionManager.revokeAll(userId);
+        return ReturnInformation.of(200, null, "密码已修改，请重新登录");
     }
 
     private String blankToNull(String value) {

@@ -2,6 +2,8 @@
 <project version="4">
   <component name="Encoding">
     <file url="file://$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/ai-service-backend/document-tool/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/ai-service-backend/human-customer-service/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/ai-service-backend/service-gateway/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/ai-service-backend/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/ai-service-backend/src/main/resources" charset="UTF-8" />

@@ -24,6 +24,8 @@
 		<module>user-permissions</module>
 		<module>service-gateway</module>
 		<module>ai-service</module>
+		<module>document-tool</module>
+		<module>human-customer-service</module>
 	</modules>
 
 	<dependencyManagement>

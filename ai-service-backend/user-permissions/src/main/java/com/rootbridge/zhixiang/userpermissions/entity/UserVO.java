@@ -16,4 +16,6 @@ public class UserVO {
     private Long deptId;
     private Date createdAt;
     private String roleName;
+    /** 角色 ID 列表（逗号分隔），供超级管理员分配角色时回显 */
+    private String roleIds;
 }

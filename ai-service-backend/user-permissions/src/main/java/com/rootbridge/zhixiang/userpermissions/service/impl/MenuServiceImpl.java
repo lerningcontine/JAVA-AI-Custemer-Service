@@ -1,8 +1,11 @@
 package com.rootbridge.zhixiang.userpermissions.service.impl;
 
 import com.rootbridge.zhixiang.userpermissions.entity.MenuVO;
+import com.rootbridge.zhixiang.userpermissions.entity.RoleVO;
 import com.rootbridge.zhixiang.userpermissions.entity.SysPermission;
+import com.rootbridge.zhixiang.userpermissions.entity.SysRole;
 import com.rootbridge.zhixiang.userpermissions.entity.UserMenuVO;
+import com.rootbridge.zhixiang.userpermissions.exception.AccessDeniedException;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysPermissionMapper;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysRoleMapper;
 import com.rootbridge.zhixiang.userpermissions.service.MenuService;
@@ -26,13 +29,36 @@ public class MenuServiceImpl implements MenuService {
 
     @Override
     public UserMenuVO getUserMenus(Long userId) {
+        return getUserMenus(userId, null);
+    }
+
+    @Override
+    public UserMenuVO getUserMenus(Long userId, Long roleId) {
         UserMenuVO result = new UserMenuVO();
         if (userId == null) {
             return result;
         }
 
-        List<SysPermission> perms = permissionMapper.selectByUserId(userId);
-        result.setRoles(roleMapper.selectRoleCodesByUserId(userId));
+        List<SysPermission> perms;
+        List<String> roleCodes;
+        if (roleId == null) {
+            // 兼容未携带角色的旧 token：合并该用户全部角色；超级管理员默认拥有全部权限
+            roleCodes = roleMapper.selectRoleCodesByUserId(userId);
+            perms = roleCodes.contains("ROLE_ADMIN")
+                    ? permissionMapper.selectAllActive()
+                    : permissionMapper.selectByUserId(userId);
+        } else {
+            SysRole role = resolveSelectedRole(userId, roleId);
+            if (role == null) {
+                throw new AccessDeniedException("当前所选角色无效或已停用，请重新登录");
+            }
+            roleCodes = List.of(role.getRoleCode());
+            perms = "ROLE_ADMIN".equals(role.getRoleCode())
+                    ? permissionMapper.selectAllActive()
+                    : permissionMapper.selectByRoleId(roleId);
+            result.setCurrentRole(RoleVO.of(role));
+        }
+        result.setRoles(roleCodes);
 
         List<SysPermission> menuPerms = new ArrayList<>();
         for (SysPermission p : perms) {
@@ -100,5 +126,20 @@ public class MenuServiceImpl implements MenuService {
         vo.setPermCode(p.getPermCode());
         vo.setSortOrder(p.getSortOrder());
         return vo;
+    }
+
+    /** 选定的角色必须存在、启用且属于当前用户；超级管理员可进入任意正常角色 */
+    private SysRole resolveSelectedRole(Long userId, Long roleId) {
+        SysRole role = roleMapper.selectByPrimaryKey(roleId);
+        if (role == null || !Byte.valueOf((byte) 0).equals(role.getStatus())) {
+            return null;
+        }
+        if (roleMapper.countUserRole(userId, roleId) > 0) {
+            return role;
+        }
+        if (roleMapper.countUserRoleByCode(userId, "ROLE_ADMIN") > 0) {
+            return role;
+        }
+        return null;
     }
 }

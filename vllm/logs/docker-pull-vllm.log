@@ -1,0 +1,67 @@
+latest: Pulling from vllm/vllm-openai
+4f4fb700ef54: Pulling fs layer
+1c44aecfc7f7: Pulling fs layer
+86635727daad: Pulling fs layer
+24d17ca8b0cc: Pulling fs layer
+58822d06ab87: Pulling fs layer
+24fc8bd877aa: Pulling fs layer
+90a4717e6b72: Pulling fs layer
+52a3782a2183: Pulling fs layer
+ef61a765c376: Pulling fs layer
+b65b102c6292: Pulling fs layer
+90845cbe7c31: Pulling fs layer
+eab62a836e04: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+b17961e41720: Pulling fs layer
+53cdf8053f3a: Pulling fs layer
+b17961e41720: Pulling fs layer
+ac566b7460b9: Pulling fs layer
+b45630fe06fb: Pulling fs layer
+4fbd38bfdeea: Pulling fs layer
+2120eddf8ecc: Pulling fs layer
+184cce939883: Pulling fs layer
+6cf98e878811: Pulling fs layer
+74942f97430e: Pulling fs layer
+aa62a6d998c0: Pulling fs layer
+1e0402315a27: Pulling fs layer
+ab705fe0627a: Pulling fs layer
+719b15550973: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+8ec67f3e0b34: Pulling fs layer
+88f54eb081be: Pulling fs layer
+0039de5cbda0: Pulling fs layer
+5d8c968affa4: Pulling fs layer
+bbd0b9095dd4: Pulling fs layer
+0d3b1eaaa976: Pulling fs layer
+8067e13a58e5: Pulling fs layer
+15853504e338: Pulling fs layer
+8b3e7afebad1: Pulling fs layer
+9592c60897dc: Pulling fs layer
+b17961e41720: Already exists
+88f54eb081be: Already exists
+24fc8bd877aa: Already exists
+ef61a765c376: Already exists
+15853504e338: Already exists
+2120eddf8ecc: Already exists
+1e0402315a27: Already exists
+719b15550973: Already exists
+53cdf8053f3a: Already exists
+58822d06ab87: Already exists
+b45630fe06fb: Already exists
+bbd0b9095dd4: Already exists
+8067e13a58e5: Already exists
+ac566b7460b9: Already exists
+4fbd38bfdeea: Already exists
+4f4fb700ef54: Already exists
+b65b102c6292: Already exists
+eab62a836e04: Already exists
+8ec67f3e0b34: Already exists
+aa62a6d998c0: Already exists
+52a3782a2183: Already exists
+90845cbe7c31: Already exists
+0039de5cbda0: Already exists
+9592c60897dc: Already exists
+74942f97430e: Already exists
+8b3e7afebad1: Already exists
+failed to copy: invalid input: magic number mismatch
+EXIT=1

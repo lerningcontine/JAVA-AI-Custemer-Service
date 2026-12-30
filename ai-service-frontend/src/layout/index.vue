@@ -53,12 +53,16 @@
             <span class="user-info">
               <el-avatar :size="30" class="user-avatar">{{ userStore.userName.charAt(0) }}</el-avatar>
               <span class="user-name">{{ userStore.userName }}</span>
+              <el-tag v-if="userStore.roleName" size="small" effect="light" class="role-badge">{{ userStore.roleName }}</el-tag>
               <el-icon><ArrowDown /></el-icon>
             </span>
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item command="profile">
                   <el-icon><User /></el-icon>个人中心
+                </el-dropdown-item>
+                <el-dropdown-item v-if="userStore.hasMultipleRoles" command="switch">
+                  <el-icon><Refresh /></el-icon>切换角色
                 </el-dropdown-item>
                 <el-dropdown-item command="logout" divided>
                   <el-icon><SwitchButton /></el-icon>退出登录
@@ -78,15 +82,48 @@
         </router-view>
       </main>
     </div>
+
+    <!-- 切换角色：同一账号拥有多个角色时可切换进入系统使用的角色 -->
+    <el-dialog v-model="roleDialog.visible" title="切换角色" width="480px" append-to-body>
+      <div class="role-dialog-tip">
+        当前账号「{{ userStore.userName }}」拥有多个角色，切换后将以新角色重新进入系统（菜单、权限与实时连接会按新角色生效）。
+      </div>
+      <div class="role-list">
+        <div
+          v-for="r in userStore.roles"
+          :key="r.roleId"
+          class="role-row"
+          :class="{ current: r.roleId === userStore.roleId }"
+        >
+          <div class="role-row-main">
+            <span class="role-row-name">{{ r.roleName }}</span>
+            <span class="role-row-desc">{{ r.description || r.roleCode }}</span>
+            <el-tag v-if="r.roleId === userStore.roleId" size="small" type="success" effect="light">当前</el-tag>
+          </div>
+          <el-button
+            size="small"
+            type="primary"
+            :plain="r.roleId !== userStore.roleId"
+            :disabled="r.roleId === userStore.roleId"
+            :loading="roleDialog.loadingRoleId === r.roleId"
+            @click="switchRole(r)"
+          >
+            {{ r.roleId === userStore.roleId ? '使用中' : '切换' }}
+          </el-button>
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { useMenuStore } from '@/stores/menu'
 import { authApi } from '@/api/auth'
+import { removeDynamicRoutes } from '@/router'
 
 const route = useRoute()
 const router = useRouter()
@@ -95,7 +132,10 @@ const menuStore = useMenuStore()
 const isCollapsed = ref(false)
 const backendOnline = ref(false)
 
-// 侧边栏完全由后端 RBAC 菜单树驱动
+// 切换角色对话框
+const roleDialog = reactive({ visible: false, loadingRoleId: null })
+
+// 侧边栏完全由后端 RBAC 菜单树驱动（按当前进入系统的角色计算）
 const menuGroups = computed(() =>
   (menuStore.menus || [])
     .map((group) => ({
@@ -120,9 +160,31 @@ onMounted(async () => {
 async function handleCommand(command) {
   if (command === 'logout') {
     await userStore.logout()
+    // 退出后清空上一身份/角色的菜单与动态路由，避免同一页面重新登录时沿用旧权限菜单
+    menuStore.clearMenus()
+    removeDynamicRoutes()
     router.push('/login')
   } else if (command === 'profile') {
     router.push('/profile')
+  } else if (command === 'switch') {
+    roleDialog.loadingRoleId = null
+    roleDialog.visible = true
+  }
+}
+
+/** 切换进入系统的角色：后端换发新 token（旧 token 立即失效），整页刷新以重建菜单、权限与实时连接 */
+async function switchRole(role) {
+  if (!role || role.roleId === userStore.roleId || roleDialog.loadingRoleId) return
+  roleDialog.loadingRoleId = role.roleId
+  try {
+    await userStore.switchRole(role.roleId)
+    roleDialog.visible = false
+    ElMessage.success(`已切换为「${role.roleName}」角色`)
+    window.location.replace('/dashboard')
+  } catch (e) {
+    // 错误信息已由请求拦截器统一提示
+  } finally {
+    roleDialog.loadingRoleId = null
   }
 }
 </script>
@@ -254,6 +316,62 @@ async function handleCommand(command) {
 
 .user-name {
   font-size: 14px;
+}
+
+.role-badge {
+  font-weight: 500;
+}
+
+.role-dialog-tip {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #606266;
+  background: #f5f7fa;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.role-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.role-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e4e7ed;
+  border-radius: 8px;
+}
+
+.role-row.current {
+  border-color: #b3d8ff;
+  background: #f0f8ff;
+}
+
+.role-row-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.role-row-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.role-row-desc {
+  font-size: 12px;
+  color: #909399;
 }
 
 .content {

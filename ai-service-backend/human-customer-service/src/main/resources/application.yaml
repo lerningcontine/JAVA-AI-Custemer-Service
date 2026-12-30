@@ -1,3 +1,50 @@
 spring:
   application:
-    name: user-permissions
+    name: human-customer-service
+  datasource:
+    url: jdbc:mysql://localhost:3308/ai_customer_service?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+    username: ${CHAT_DB_USER:root}
+    password: ${CHAT_DB_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      connection-timeout: 3000
+      initialization-fail-timeout: -1
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password: 123456
+      database: 0
+      timeout: 2s
+      lettuce:
+        pool:
+          enabled: true
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+
+server:
+  port: 8030
+
+jwt:
+  secret: ${JWT_SECRET:dev-only-change-me-please-32chars}
+  expiration: 7200000
+  header: Authorization
+  prefix: "Bearer "
+
+human:
+  netty:
+    port: ${HUMAN_WS_PORT:8031}
+    path: /ws
+  # 每个在线客服最多同时接待的客户数，超过则排队
+  agent-capacity: 3
+  # 用户连接断开后保留会话的宽限秒数（期间重连可恢复），超时自动结束会话
+  user-offline-close-seconds: 60
+  # 角色核验服务（user-permissions）
+  authz-base-url: ${AUTHZ_BASE_URL:http://127.0.0.1:8010}
+  # 允许进入人工客服工作台的角色
+  agent-roles:
+    - ROLE_HUMAN_AGENT
+    - ROLE_ADMIN
+    - ROLE_CUSTOMER_SERVICE
+    - ROLE_MANAGER

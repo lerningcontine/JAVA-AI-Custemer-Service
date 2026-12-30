@@ -1,0 +1,35 @@
+[get ] Qwen/Qwen3.5-4B/chat_template.jinja (0.00 GB)
+[done] chat_template.jinja (7756 bytes)
+[get ] Qwen/Qwen3.5-4B/config.json (0.00 GB)
+[done] config.json (3161 bytes)
+[get ] Qwen/Qwen3.5-4B/merges.txt (0.00 GB)
+[done] merges.txt (3353259 bytes)
+[get ] Qwen/Qwen3.5-4B/model.safetensors-00001-of-00002.safetensors (5.33 GB)
+  retry 1 for part-00045: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+  retry 1 for part-00046: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+  retry 2 for part-00045: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+  retry 2 for part-00046: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+  retry 3 for part-00045: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+  retry 3 for part-00046: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+  retry 1 for part-00047: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+  retry 4 for part-00045: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+  retry 2 for part-00047: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+  retry 4 for part-00046: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+  retry 3 for part-00047: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+  retry 1 for part-00048: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+  retry 1 for part-00049: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+  retry 2 for part-00048: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+  retry 2 for part-00049: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+  retry 4 for part-00047: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/Qwen/Qwen3.5-4B/resolve/main/model.safetensors-00001-of-00002.safetensors
+Traceback (most recent call last):
+  File "/Users/Admin/genqiao/AI学习计划/code/java/springboot/AI-Customer-Service-Java/vllm/download-models.py", line 150, in <module>
+    main()
+    ~~~~^^
+  File "/Users/Admin/genqiao/AI学习计划/code/java/springboot/AI-Customer-Service-Java/vllm/download-models.py", line 143, in main
+    sizes = fetch_sizes(repo)
+  File "/Users/Admin/genqiao/AI学习计划/code/java/springboot/AI-Customer-Service-Java/vllm/download-models.py", line 59, in fetch_sizes
+    r.raise_for_status()
+    ~~~~~~~~~~~~~~~~~~^^
+  File "/Users/Admin/.workbuddy/binaries/python/versions/3.13.12/lib/python3.13/site-packages/requests/models.py", line 1167, in raise_for_status
+    raise HTTPError(http_error_msg, response=self)
+requests.exceptions.HTTPError: 429 Client Error: Too Many Requests for url: https://hf-mirror.com/api/models/Qwen/Qwen3.5-4B/tree/main?recursive=true

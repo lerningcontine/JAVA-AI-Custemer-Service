@@ -4,6 +4,7 @@ import com.rootbridge.zhixiang.userpermissions.entity.SysRole;
 import com.rootbridge.zhixiang.userpermissions.entity.SysRoleExample;
 import java.util.List;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.ResultMap;
 import org.apache.ibatis.annotations.Select;
 
 public interface SysRoleMapper {
@@ -107,4 +108,24 @@ public interface SysRoleMapper {
             + "JOIN sys_user_role ur ON ur.role_id = r.id "
             + "WHERE ur.user_id = #{userId} AND r.status = 0")
     Integer selectMinDataScopeByUserId(@Param("userId") Long userId);
+
+    /** 查询用户拥有的全部正常角色（按 sort_order 排序），登录时供角色选择与默认角色 */
+    @Select("SELECT r.id, r.role_code, r.role_name, r.description, r.data_scope, r.status, r.sort_order, "
+            + "r.created_at, r.updated_at "
+            + "FROM sys_role r "
+            + "JOIN sys_user_role ur ON ur.role_id = r.id "
+            + "WHERE ur.user_id = #{userId} AND r.status = 0 "
+            + "ORDER BY r.sort_order ASC, r.id ASC")
+    @ResultMap("com.rootbridge.zhixiang.userpermissions.mapper.SysRoleMapper.BaseResultMap")
+    List<SysRole> selectActiveRolesByUserId(@Param("userId") Long userId);
+
+    /** 统计用户是否绑定了指定角色 */
+    @Select("SELECT COUNT(*) FROM sys_user_role WHERE user_id = #{userId} AND role_id = #{roleId}")
+    int countUserRole(@Param("userId") Long userId, @Param("roleId") Long roleId);
+
+    /** 统计用户是否拥有指定编码的正常角色（例如 ROLE_ADMIN） */
+    @Select("SELECT COUNT(*) FROM sys_user_role ur "
+            + "JOIN sys_role r ON r.id = ur.role_id "
+            + "WHERE ur.user_id = #{userId} AND r.role_code = #{roleCode} AND r.status = 0")
+    int countUserRoleByCode(@Param("userId") Long userId, @Param("roleCode") String roleCode);
 }

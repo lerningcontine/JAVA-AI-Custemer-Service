@@ -22,9 +22,21 @@ public class SystemFront {
         return null;
     }
 
-    /** 动态菜单：由网关注入 X-User-Id，按 RBAC 五表返回菜单树 + 权限码 + 角色 */
+    /** 动态菜单：由网关注入 X-User-Id 与所选角色 X-Role-Id，按 RBAC 五表返回菜单树 + 权限码 + 当前角色 */
     @GetMapping("/menus")
-    public ReturnInformation menus(@RequestHeader("X-User-Id") Long userId) {
-        return ReturnInformation.of(200, menuService.getUserMenus(userId), "ok");
+    public ReturnInformation menus(@RequestHeader("X-User-Id") Long userId,
+                                   @RequestHeader(value = "X-Role-Id", required = false) String roleIdHeader) {
+        return ReturnInformation.of(200, menuService.getUserMenus(userId, parseRoleId(roleIdHeader)), "ok");
+    }
+
+    private Long parseRoleId(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.valueOf(raw.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }

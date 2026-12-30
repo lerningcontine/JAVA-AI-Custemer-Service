@@ -1,0 +1,9 @@
+# 核心提取依赖
+python-docx>=1.1.0
+pdfplumber>=0.11.0
+pypdf>=5.0.0
+charset-normalizer>=3.3.0
+
+# 可选增强（如需更快 PDF 解析或 OCR）
+# pymupdf>=1.24.0
+# pytesseract>=0.3.10

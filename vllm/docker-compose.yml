@@ -1,0 +1,113 @@
+name: ai-customer-service-vllm
+
+# 生产级 vLLM 推理服务（Linux + NVIDIA GPU 服务器）
+#
+# 镜像由 ./build-images.sh 构建（权重已打入镜像，运行期不访问 Hugging Face）：
+#   ai-customer-service/vllm-chat:qwen3.5-4b   Qwen/Qwen3.5-4B (BF16)  /v1/chat/completions
+#   ai-customer-service/vllm-embed:bge-m3      BAAI/bge-m3            /v1/embeddings（1024 维）
+#
+# 前置条件：
+#   1. 基础镜像为 CUDA 12.9 变体（latest-x86_64-cu129），NVIDIA 驱动 >= R575；
+#      旧驱动 R535/R570 需设 VLLM_ENABLE_CUDA_COMPATIBILITY=1（不保证可用，建议升级驱动）
+#   2. 安装 NVIDIA Container Toolkit，GPU compute capability >= 7.5（L4 / A100 / H100 等）
+#   3. Apple Silicon 本机 Docker 没有 CUDA，无法运行这些镜像；Mac 本地请用 ./start-mac.sh（vLLM-Metal）
+#
+# 启动：先在本机或构建机执行 ./build-images.sh（或 docker pull 已推送的镜像），
+#      再 cp .env.example .env && 填写 VLLM_API_KEY && docker compose up -d
+# 注意：--api-key 仅保护 /v1、/v2、/inference、/cohere 前缀，生产环境仍需内网隔离或反向代理。
+
+services:
+  # 生成/问答：Qwen3.5-4B（OpenAI 兼容 /v1/chat/completions）
+  vllm-chat:
+    image: ${VLLM_CHAT_IMAGE:-ai-customer-service/vllm-chat:qwen3.5-4b}
+    container_name: vllm-chat
+    restart: unless-stopped
+    # 镜像不存在时的兜底构建（也可直接 docker compose build）；需要权重位于
+    # ${VLLM_WEIGHTS_DIR:-~/vllm-models}/Qwen/Qwen3.5-4B
+    build:
+      context: .
+      dockerfile: Dockerfile.chat
+      platforms:
+        - linux/amd64
+      additional_contexts:
+        weights: ${VLLM_WEIGHTS_DIR:-${HOME}/vllm-models}/Qwen/Qwen3.5-4B
+      args:
+        BASE_IMAGE: ${VLLM_BASE_IMAGE:-docker.m.daocloud.io/vllm/vllm-openai:latest-x86_64-cu129}
+    gpus: all
+    ipc: host
+    shm_size: "16gb"
+    ports:
+      - "${VLLM_CHAT_PORT:-8000}:8000"
+    environment:
+      CUDA_VISIBLE_DEVICES: "${VLLM_CHAT_GPU:-0}"
+      VLLM_API_KEY: "${VLLM_API_KEY:-}"
+      VLLM_ENABLE_CUDA_COMPATIBILITY: "${VLLM_ENABLE_CUDA_COMPATIBILITY:-0}"
+    command:
+      - /models/qwen3.5-4b
+      - --served-model-name
+      - "${VLLM_CHAT_SERVED_NAME:-qwen3.5-4b}"
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+      - --dtype
+      - "${VLLM_CHAT_DTYPE:-bfloat16}"
+      - --max-model-len
+      - "${VLLM_CHAT_MAX_MODEL_LEN:-32768}"
+      - --gpu-memory-utilization
+      - "${VLLM_CHAT_GPU_MEM_UTIL:-0.90}"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 600s
+
+  # 向量化：BAAI/bge-m3（OpenAI 兼容 /v1/embeddings，固定 1024 维，COSINE）
+  # 若与 vllm-chat 共用单卡，请把 VLLM_EMBED_GPU 设为与 VLLM_CHAT_GPU 相同并调低显存占比；
+  # 若锁定的是旧版 vLLM 镜像，把 --runner pooling 改为 --task embed。
+  # 禁止传 dimensions 参数：bge-m3 不支持 Matryoshka 截断，否则 vLLM 返回 400。
+  vllm-embed:
+    image: ${VLLM_EMBED_IMAGE:-ai-customer-service/vllm-embed:bge-m3}
+    container_name: vllm-embed
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: Dockerfile.embed
+      platforms:
+        - linux/amd64
+      additional_contexts:
+        weights: ${VLLM_WEIGHTS_DIR:-${HOME}/vllm-models}/BAAI/bge-m3
+      args:
+        BASE_IMAGE: ${VLLM_BASE_IMAGE:-docker.m.daocloud.io/vllm/vllm-openai:latest-x86_64-cu129}
+    gpus: all
+    ipc: host
+    shm_size: "8gb"
+    ports:
+      - "${VLLM_EMBED_PORT:-8001}:8000"
+    environment:
+      CUDA_VISIBLE_DEVICES: "${VLLM_EMBED_GPU:-0}"
+      VLLM_API_KEY: "${VLLM_API_KEY:-}"
+      VLLM_ENABLE_CUDA_COMPATIBILITY: "${VLLM_ENABLE_CUDA_COMPATIBILITY:-0}"
+    command:
+      - /models/bge-m3
+      - --served-model-name
+      - "${VLLM_EMBED_SERVED_NAME:-bge-m3}"
+      - --runner
+      - pooling
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+      - --dtype
+      - "${VLLM_EMBED_DTYPE:-half}"
+      - --max-model-len
+      - "${VLLM_EMBED_MAX_MODEL_LEN:-8192}"
+      - --gpu-memory-utilization
+      - "${VLLM_EMBED_GPU_MEM_UTIL:-0.20}"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 600s
