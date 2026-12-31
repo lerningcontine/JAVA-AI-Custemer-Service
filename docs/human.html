@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>转人工与实时会话图 · AI-Customer-Service-Java</title>
+<link rel="stylesheet" href="diagram-style.css">
+<style>
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+  .states{display:flex;align-items:center;gap:8px;margin:10px 0 12px}
+  .state{flex:1;text-align:center;border:1px solid var(--blue-bd);background:var(--blue-bg);
+    border-radius:10px;padding:11px 6px;font-size:13px;font-weight:700}
+  .state.teal{background:var(--teal-bg);border-color:var(--teal-bd)}
+  .state.amber{background:var(--amber-bg);border-color:var(--amber-bd)}
+  .state small{display:block;font-weight:400;font-size:10px;color:var(--sub);margin-top:4px;line-height:1.4}
+  .sa{color:#9ab0cf;font-size:15px}
+  .note{font-size:11px;color:var(--sub);line-height:1.65}
+  .note b{color:var(--ink)}
+  .code{background:#17335f;color:#fff;border-radius:9px;padding:10px 12px;font-size:11px;line-height:1.7}
+  .pills{margin-top:8px}
+  .pill{display:inline-block;font-size:10px;padding:3px 7px;border-radius:5px;background:#fafcff;
+    border:1px solid var(--line);color:#355aa8;margin:0 4px 5px 0}
+  .pill.s{background:var(--teal-bg);border-color:var(--teal-bd);color:#0b7d73}
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="header">
+    <div>
+      <h1>转人工与实时会话图 · Netty WebSocket</h1>
+      <div class="desc">意图识别 → 握手鉴权 → FIFO 排队分配 → 实时转发 → 断线恢复与多实例一致性</div>
+    </div>
+    <div class="tag">Human Transfer · 状态机与消息协议</div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="ptitle"><span class="num" style="background:var(--amber)">A</span>会话状态机与生命周期</div>
+      <div class="note"><b>触发</b>：<span class="mono">HumanTransferDetector</span> 在 AI 问答入口正则识别「转人工 / 找人工客服」等表达（规避「人工智能」误伤），命中后不调用大模型，直接返回 <span class="mono">transfer=true</span>，前端建立 WS 连接。</div>
+      <div class="states">
+        <div class="state amber">WAITING<small>FIFO 排队<br>分配客服中</small></div>
+        <div class="sa">▶</div>
+        <div class="state teal">ACTIVE<small>客服接待<br>消息实时转发</small></div>
+        <div class="sa">▶</div>
+        <div class="state">CLOSED<small>归档评价<br>以 MySQL 为准</small></div>
+      </div>
+      <div class="note">
+        <b>Redis 状态边界</b>：仅 <span class="mono">WAITING</span> / <span class="mono">ACTIVE</span> 存在于 Redis；关闭后删除 Redis 状态，以 MySQL <span class="mono">human_chat_session</span> 为准。
+        <b>断线恢复</b>：用户断线保留 60 秒宽限，期间重连发送 <span class="mono">resume</span> 恢复会话，超时自动结束。
+        <b>在线心跳</b>：客服心跳 5 秒刷新、15 秒 TTL；看门狗每 5 秒清理过期在线状态、回收离线客服会话并修复排队队列。
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ptitle"><span class="num" style="background:var(--blue)">B</span>握手鉴权与消息协议
+        <small>WS :8031/ws?token=</small></div>
+      <div class="code mono">AuthHandshakeHandler + TokenService（升级前校验）
+JWT HS256 验签 → 过期校验 → Redis hasKey(jwt:session:{jti})
+失败直接返回 401 JSON，不升级 WebSocket 协议</div>
+      <div class="pills">
+        <b style="font-size:11px;display:block;margin-bottom:4px">客户端 → 服务端</b>
+        <span class="pill">transfer</span><span class="pill">resume</span><span class="pill">message</span>
+        <span class="pill">cancel_transfer</span><span class="pill">end_session</span>
+        <span class="pill">agent_online</span><span class="pill">agent_offline</span>
+        <span class="pill">close_session</span><span class="pill">ping</span>
+      </div>
+      <div class="pills">
+        <b style="font-size:11px;display:block;margin-bottom:4px">服务端 → 客户端</b>
+        <span class="pill s">hello</span><span class="pill s">queued</span><span class="pill s">session_assigned</span>
+        <span class="pill s">message</span><span class="pill s">agent_state</span><span class="pill s">stats</span>
+        <span class="pill s">user_online / user_offline</span><span class="pill s">session_closed</span>
+        <span class="pill s">error</span><span class="pill s">pong</span>
+      </div>
+      <div class="note">前端含指数退避自动重连（最多 5 次）与 25 秒心跳。</div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <div class="ptitle"><span class="num" style="background:var(--teal)">C</span>Redis 实时状态与多实例一致性
+      <small>分布式锁 + Pub/Sub 广播</small></div>
+    <table>
+      <tr><th>Key</th><th>类型</th><th>用途</th><th>Key</th><th>类型</th><th>用途</th></tr>
+      <tr><td class="mono">human:chat:queue</td><td class="mono">LIST</td><td>排队 sessionId（FIFO）</td>
+          <td class="mono">human:chat:agent:sessions:{agentId}</td><td class="mono">SET</td><td>客服进行中会话集合</td></tr>
+      <tr><td class="mono">human:chat:sessions:live</td><td class="mono">SET</td><td>WAITING/ACTIVE 会话索引</td>
+          <td class="mono">human:chat:agent:last_assign</td><td class="mono">HASH</td><td>最近分配时间（同负载轮询）</td></tr>
+      <tr><td class="mono">human:chat:session:{id}</td><td class="mono">STRING</td><td>进行中会话状态 JSON</td>
+          <td class="mono">human:chat:online:index</td><td class="mono">ZSET</td><td>在线客服心跳索引</td></tr>
+      <tr><td class="mono">human:chat:user:session:{userId}</td><td class="mono">STRING</td><td>用户当前会话 ID</td>
+          <td class="mono">human:chat:capacity</td><td class="mono">STRING</td><td>客服接待上限（1~100，实时调整）</td></tr>
+      <tr><td class="mono">human:chat:lock</td><td class="mono">STRING</td><td>SET NX PX + Lua 安全释放</td>
+          <td class="mono">human:chat:events</td><td class="mono">Pub/Sub</td><td>跨实例广播会话与排队事件</td></tr>
+    </table>
+    <div class="note" style="margin-top:9px">
+      <b>一致性保证</b>：所有实时状态写操作均在分布式锁内执行；启动时从 MySQL 恢复遗留 <span class="mono">WAITING/ACTIVE</span> 会话；
+      多实例部署下仍保证排队与分配一致。仅 <span class="mono">ROLE_HUMAN_AGENT</span> 可进入接待工作台（<span class="mono">human-service:view</span> 专属），
+      超管可在系统设置中调整接待上限并实时广播给在线客服。
+    </div>
+  </div>
+
+  <div class="footer">
+    <div><b>AI-Customer-Service-Java</b> · 转人工与实时会话图</div>
+    <div>源文件：docs/human.html · 由 docs/render_diagrams.py 生成 PNG</div>
+  </div>
+</div>
+</body>
+</html>

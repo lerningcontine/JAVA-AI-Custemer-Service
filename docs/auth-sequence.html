@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>认证与会话时序图 · AI-Customer-Service-Java</title>
+<link rel="stylesheet" href="diagram-style.css">
+<style>
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+  .lane{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--sub);margin-bottom:9px;flex-wrap:wrap}
+  .actor{background:#f0f5fc;border:1px solid var(--line);border-radius:6px;padding:3px 9px;
+    font-size:11px;font-weight:700;color:#2d4568}
+  .stage{font-size:11px;font-weight:700;color:#2d4568;margin:10px 0 7px}
+  .flow-row{display:flex;align-items:stretch;gap:5px}
+  .step{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px 9px;background:#fff}
+  .step .idx{font-size:10px;font-weight:700;color:var(--blue)}
+  .step .t{font-size:12px;font-weight:700;margin:4px 0 3px;line-height:1.35}
+  .step .s{font-size:10px;color:var(--sub);line-height:1.45}
+  .step .who{display:inline-block;margin-top:5px;font-size:9px;padding:2px 5px;border-radius:4px;
+    background:#f0f5fc;border:1px solid var(--line);color:#355aa8}
+  .step.gate{background:var(--red-bg);border-color:var(--red-bd)}
+  .step.gate .idx{color:var(--red)}
+  .step.data{background:var(--teal-bg);border-color:var(--teal-bd)}
+  .step.data .idx{color:#0b7d73}
+  .step.data .who{background:#fff;border-color:var(--teal-bd);color:#0b7d73}
+  .step.amber{background:var(--amber-bg);border-color:var(--amber-bd)}
+  .step.amber .idx{color:#a86410}
+  .arr{display:flex;align-items:center;color:#a7bbd8;font-size:12px}
+  .bridge{display:flex;align-items:center;gap:10px;margin:9px 0}
+  .bridge .line{flex:1;height:1px;background:var(--line)}
+  .bridge .lbl{font-size:10px;color:var(--sub);background:#fafcff;border:1px dashed var(--line);
+    border-radius:999px;padding:3px 12px}
+  .code{background:#17335f;color:#fff;border-radius:9px;padding:10px 12px;font-size:11px;line-height:1.7}
+  .note{font-size:11px;color:var(--sub);line-height:1.65;margin-top:8px}
+  .note b{color:var(--ink)}
+  .rev{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+  .rev span{font-size:10px;padding:4px 8px;border-radius:6px;background:var(--red-bg);
+    border:1px solid var(--red-bd);color:#b43b3b}
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="header">
+    <div>
+      <h1>认证与会话时序图 · JWT 验签 + Redis 白名单</h1>
+      <div class="desc">JWT 验签只证明「未篡改且未过期」，白名单会话才决定「会话是否仍有效」</div>
+    </div>
+    <div class="tag">Auth · 登录 / 切角色 / 请求 / 登出</div>
+  </div>
+
+  <div class="panel" style="margin-top:18px">
+    <div class="ptitle"><span class="num" style="background:var(--blue)">A</span>核心交互流程
+      <small>从获取公钥到即时吊销</small></div>
+    <div class="lane">
+      <span class="actor">用户浏览器</span><span class="actor">service-gateway :9080</span>
+      <span class="actor">user-permissions :8010</span><span class="actor">Redis :6379</span>
+      <span class="actor">MySQL :3308</span>
+    </div>
+
+    <div class="stage">阶段一 · 登录与会话建立</div>
+    <div class="flow-row">
+      <div class="step"><div class="idx">01</div><div class="t">获取 RSA 公钥</div>
+        <div class="s">GET /user_info/public-key<br>网关白名单放行</div>
+        <span class="who">浏览器 → 权限服务</span></div>
+      <div class="arr">▶</div>
+      <div class="step"><div class="idx">02</div><div class="t">提交加密登录</div>
+        <div class="s">POST /user-serv/user_into/login<br>密码 RSA 加密传输</div>
+        <span class="who">浏览器 → 网关</span></div>
+      <div class="arr">▶</div>
+      <div class="step"><div class="idx">03</div><div class="t">校验身份</div>
+        <div class="s">RSA 解密 + BCrypt 比对<br>查询用户与角色列表</div>
+        <span class="who">权限服务 → MySQL</span></div>
+      <div class="arr">▶</div>
+      <div class="step data"><div class="idx">04</div><div class="t">写入白名单会话</div>
+        <div class="s">Lua 原子写 jwt:session:{jti}<br>+ jwt:user-sessions:{userId} ZSET</div>
+        <span class="who">权限服务 → Redis</span></div>
+      <div class="arr">▶</div>
+      <div class="step"><div class="idx">05</div><div class="t">签发 JWT</div>
+        <div class="s">HS256 签名，含 roleId / roleCode / jti<br>返回 accessToken + 角色列表</div>
+        <span class="who">权限服务 → 浏览器</span></div>
+    </div>
+
+    <div class="bridge"><div class="line"></div><div class="lbl">▼ 多角色时可切换本次生效角色 ▼</div><div class="line"></div></div>
+
+    <div class="stage">阶段二 · 角色切换、业务请求与登出</div>
+    <div class="flow-row">
+      <div class="step amber"><div class="idx">06</div><div class="t">切换角色</div>
+        <div class="s">POST /user_info/switch-role?roleId=<br>删除旧会话，重新签发新 JWT</div>
+        <span class="who">浏览器 → 权限服务</span></div>
+      <div class="arr">▶</div>
+      <div class="step gate"><div class="idx">07</div><div class="t">重算签名并比对</div>
+        <div class="s">HMAC-SHA256(H.P) 与第三段比对<br>验签通过才继续</div>
+        <span class="who">网关 AuthGlobalFilter</span></div>
+      <div class="arr">▶</div>
+      <div class="step gate"><div class="idx">08</div><div class="t">白名单存在性检查</div>
+        <div class="s">Redis hasKey(jwt:session:{jti})<br>存在→注入可信头；否则 401 SESSION_EXPIRED</div>
+        <span class="who">网关 → Redis</span></div>
+      <div class="arr">▶</div>
+      <div class="step data"><div class="idx">09</div><div class="t">下游业务处理</div>
+        <div class="s">X-User-Id / X-Role-Id / X-Jti / X-Exp<br>剔除客户端伪造身份头</div>
+        <span class="who">网关 → 各微服务</span></div>
+      <div class="arr">▶</div>
+      <div class="step data"><div class="idx">10</div><div class="t">登出即时吊销</div>
+        <div class="s">POST /user_info/logout<br>删除当前会话与用户索引</div>
+        <span class="who">权限服务 → Redis</span></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="ptitle"><span class="num" style="background:var(--teal)">B</span>JWT 声明与网关注入头</div>
+      <div class="code mono">JWT Payload：
+sub(userId) · username · roleId · roleCode · type=access · jti(UUID) · iat · exp
+
+网关注入可信头：
+X-User-Id · X-Username · X-Jti · X-Exp · X-Role-Id · X-Role-Code</div>
+      <div class="note">
+        <b>角色兼容</b>：旧 token 无角色声明时，网关主动移除客户端伪造的角色头，下游按合并用户全部角色处理；
+        <b>验签与会话分离</b>：验签是本地 HMAC 比对（无需 Redis），白名单查询才访问 Redis。
+        详细推导见 <span class="mono">project-informations/JWT深入理解.md</span>。
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ptitle"><span class="num" style="background:var(--red)">C</span>即时失效与故障策略</div>
+      <div class="note"><b>以下场景立即删除 Redis 会话 key，无需等待 JWT 到期</b>：</div>
+      <div class="rev">
+        <span>登出 logout</span><span>账号停用</span><span>账号删除</span>
+        <span>修改密码</span><span>管理员强制踢出 kickout</span><span>切换角色</span>
+      </div>
+      <div class="note" style="margin-top:10px">
+        <b>响应区分</b>：<span class="mono">X-Auth-Reason</span> 区分凭证无效与会话失效，前端据此决定是否跳登录页。
+        <b>Fail-Closed</b>：Redis 不可用时登录直接失败、网关返回 <span class="mono">503</span>，不会把存储异常误判为 <span class="mono">401</span>，
+        更不会放行无会话校验的请求。
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div><b>AI-Customer-Service-Java</b> · 认证与会话时序图</div>
+    <div>源文件：docs/auth-sequence.html · 由 docs/render_diagrams.py 生成 PNG</div>
+  </div>
+</div>
+</body>
+</html>

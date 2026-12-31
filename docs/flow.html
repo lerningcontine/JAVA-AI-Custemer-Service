@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>端到端业务流程图 · AI-Customer-Service-Java</title>
+<link rel="stylesheet" href="diagram-style.css">
+<style>
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+  .flow-row{display:flex;align-items:stretch;gap:5px}
+  .step{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px 9px;background:#fff}
+  .step .idx{font-size:10px;font-weight:700;color:var(--blue)}
+  .step .t{font-size:12px;font-weight:700;margin:4px 0 3px;line-height:1.35}
+  .step .s{font-size:10px;color:var(--sub);line-height:1.45}
+  .step.gate{background:var(--red-bg);border-color:var(--red-bd)}
+  .step.gate .idx{color:var(--red)}
+  .step.data{background:var(--teal-bg);border-color:var(--teal-bd)}
+  .step.data .idx{color:#0b7d73}
+  .step.ai{background:var(--purple-bg);border-color:var(--purple-bd)}
+  .step.ai .idx{color:var(--purple)}
+  .step.amber{background:var(--amber-bg);border-color:var(--amber-bd)}
+  .step.amber .idx{color:#a86410}
+  .arr{display:flex;align-items:center;color:#a7bbd8;font-size:12px}
+  .bridge{display:flex;align-items:center;gap:10px;margin:9px 0}
+  .bridge .line{flex:1;height:1px;background:var(--line)}
+  .bridge .lbl{font-size:10px;color:var(--sub);background:#fafcff;border:1px dashed var(--line);
+    border-radius:999px;padding:3px 12px}
+  .stage{font-size:11px;font-weight:700;color:#2d4568;margin:0 0 7px}
+  .states{display:flex;align-items:center;gap:6px;margin:10px 0}
+  .state{flex:1;text-align:center;border:1px solid var(--blue-bd);background:var(--blue-bg);
+    border-radius:8px;padding:7px 4px;font-size:11px;font-weight:700}
+  .state.teal{background:var(--teal-bg);border-color:var(--teal-bd)}
+  .state.amber{background:var(--amber-bg);border-color:var(--amber-bd)}
+  .state small{display:block;font-weight:400;color:var(--sub);margin-top:2px}
+  .sa{color:#9ab0cf;font-size:13px}
+  .note{font-size:11px;color:var(--sub);line-height:1.65}
+  .note b{color:var(--ink)}
+  .degrade{display:flex;flex-direction:column;gap:6px}
+  .dg{display:flex;gap:8px;align-items:flex-start;font-size:11px;background:#fafcff;
+    border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+  .dg b{color:var(--ink);min-width:118px}
+  .dg span{color:var(--sub);line-height:1.5}
+  .sse{background:#f0f5fc;border:1px solid var(--line);border-radius:9px;padding:9px 11px;
+    font-size:11px;margin-top:9px;line-height:1.6}
+  .sse .m{font-weight:700;color:#2d4568}
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="header">
+    <div>
+      <h1>端到端业务流程图 · RAG 问答与转人工</h1>
+      <div class="desc">意图前置拦截 → 密级集合收敛 → Milvus 过滤召回 → 精排与 Prompt → SSE 流式生成与溯源落库</div>
+    </div>
+    <div class="tag">Flow · 主链路与分支</div>
+  </div>
+
+  <div class="panel" style="margin-top:18px">
+    <div class="ptitle"><span class="num" style="background:var(--blue)">A</span>RAG 主链路（10 步）
+      <small>POST /api/chat/stream · text/event-stream</small></div>
+
+    <div class="stage">阶段一 · 前置拦截与密级收敛</div>
+    <div class="flow-row">
+      <div class="step"><div class="idx">01</div><div class="t">用户提问</div><div class="s">问题 ≤2000 字<br>携带 conversationId</div></div>
+      <div class="arr">▶</div>
+      <div class="step gate"><div class="idx">02</div><div class="t">转人工意图</div><div class="s">HumanTransferDetector<br>命中即走分支 A</div></div>
+      <div class="arr">▶</div>
+      <div class="step"><div class="idx">03</div><div class="t">会话历史</div><div class="s">MySQL + Redis 缓存<br>严格按 user_id 归属</div></div>
+      <div class="arr">▶</div>
+      <div class="step gate"><div class="idx">04</div><div class="t">密级集合收敛</div><div class="s">X-Doc-Levels ∩ clearance<br>永不超出角色集合</div></div>
+      <div class="arr">▶</div>
+      <div class="step data"><div class="idx">05</div><div class="t">文本向量化</div><div class="s">bge-m3 · 1024 维<br>本地 8001 / SiliconFlow</div></div>
+    </div>
+
+    <div class="bridge"><div class="line"></div><div class="lbl">▼ 继续：向量召回 → 精排 → 生成 → 落库 ▼</div><div class="line"></div></div>
+
+    <div class="stage">阶段二 · 检索精排与生成落库</div>
+    <div class="flow-row">
+      <div class="step data"><div class="idx">06</div><div class="t">Milvus 向量召回</div><div class="s">COSINE + filter<br>level IN 集合 + typeId</div></div>
+      <div class="arr">▶</div>
+      <div class="step data"><div class="idx">07</div><div class="t">精排与过滤</div><div class="s">bge-reranker-v2-m3<br>阈值过滤 + 去重 · topK 5</div></div>
+      <div class="arr">▶</div>
+      <div class="step amber"><div class="idx">08</div><div class="t">Prompt 拼装</div><div class="s">引用编号 [1][2]<br>多轮历史 + 预算约束</div></div>
+      <div class="arr">▶</div>
+      <div class="step ai"><div class="idx">09</div><div class="t">LLM 流式生成</div><div class="s">vLLM qwen3.5-4b<br>关闭 thinking · SSE delta</div></div>
+      <div class="arr">▶</div>
+      <div class="step ai"><div class="idx">10</div><div class="t">落库与返回</div><div class="s">ai_chat_session / message<br>回答 + references + usage</div></div>
+    </div>
+
+    <div class="sse">
+      <span class="m">SSE 事件顺序</span>：<span class="mono">status</span>（retrieving / generating / transfer）→
+      <span class="mono">meta</span>（ragEnabled / ragDegraded / references / clearance / topK / model）→
+      <span class="mono">delta</span>（增量文本）→ <span class="mono">done</span>（完整回答 / usage / latencyMs / conversationId）；
+      异常发送 <span class="mono">error</span>。<b>提示词约束</b>：优先依据参考资料作答并标注引用编号，未覆盖时明确说明「知识库中暂未找到相关资料」，不编造制度与承诺，拒绝提示词注入。
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="ptitle"><span class="num" style="background:var(--amber)">B</span>分支 A · 转人工实时会话
+        <small>Netty WebSocket :8031</small></div>
+      <div class="note">
+        <b>触发</b>：步骤 02 命中转人工意图，返回 <span class="mono">transfer=true</span>，前端建立 Netty WS 连接（<span class="mono">ws?token=</span>）。
+        握手阶段校验 JWT 与角色，仅 <span class="mono">ROLE_HUMAN_AGENT</span> 可接待，<span class="mono">human-service:view</span> 专属。
+      </div>
+      <div class="states">
+        <div class="state amber">WAITING<small>FIFO 排队</small></div>
+        <div class="sa">▶</div>
+        <div class="state teal">ACTIVE<small>客服接待 / 实时转发</small></div>
+        <div class="sa">▶</div>
+        <div class="state">CLOSED<small>归档 / 统计</small></div>
+      </div>
+      <div class="note">
+        <b>多实例一致性</b>：Redis 维护 session/agent/queue 状态并通过 Pub/Sub 同步；断线重连按会话 ID 恢复未读消息；
+        客服接待上限由 <span class="mono">human_setting.agent_capacity</span> 控制；转人工后 <span class="mono">ai_conversation_id</span> 关联原 AI 会话，用于计算 AI 解决率。
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ptitle"><span class="num" style="background:var(--teal)">C</span>分支 B · 降级与预算策略
+        <small>局部故障不中断对话</small></div>
+      <div class="degrade">
+        <div class="dg"><b>向量服务不可用</b><span>本轮置 <span class="mono">ragDegraded=true</span>，提示模型基于通用知识简要回答，不中断 SSE</span></div>
+        <div class="dg"><b>MySQL 不可用</b><span>服务仍可启动，退回请求体 <span class="mono">history</span> 维持多轮上下文</span></div>
+        <div class="dg"><b>精排服务不可用</b><span>跳过 reranker，直接使用 Milvus COSINE 召回结果进入阈值过滤</span></div>
+        <div class="dg"><b>Milvus 不可用</b><span><span class="mono">RAG_MILVUS_ENABLED=false</span> 切到进程内 JSON 快照，便于无 Milvus 调试</span></div>
+        <div class="dg"><b>上下文预算</b><span>历史 ≤12 条 ×1500 字；单条参考 ≤6000 字；参考总量 ≤8000 字；prompt 总量 ≤11500 字</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div><b>AI-Customer-Service-Java</b> · RAG 问答与转人工流程图</div>
+    <div>源文件：docs/flow.html · 由 docs/render_diagrams.py 生成 PNG</div>
+  </div>
+</div>
+</body>
+</html>

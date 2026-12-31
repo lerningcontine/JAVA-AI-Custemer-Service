@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>系统架构图 · AI-Customer-Service-Java</title>
+<link rel="stylesheet" href="diagram-style.css">
+<style>
+  .grid{display:grid;grid-template-columns:1.62fr 1fr;gap:18px;margin-top:18px}
+  .layer{border:1px dashed var(--line);border-radius:11px;padding:10px 12px 12px;background:#fafcff}
+  .layer-label{font-size:11px;font-weight:700;color:var(--sub);letter-spacing:.6px;margin-bottom:8px}
+  .row{display:flex;gap:9px;flex-wrap:wrap}
+  .row + .row{margin-top:9px}
+  .card{border:1px solid var(--line);border-radius:11px;padding:12px 14px;margin-bottom:12px;background:#fafcff}
+  .card:last-child{margin-bottom:0}
+  .card h3{margin:0 0 9px;font-size:13px;font-weight:700}
+  .pill{display:inline-block;font-size:10px;padding:2px 7px;border-radius:5px;background:#fff;
+    border:1px solid var(--line);color:#355aa8;margin:2px 3px 0 0}
+  .kv{font-size:11px;color:var(--sub);line-height:1.65}
+  .kv b{color:var(--ink)}
+  .deploy{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .deploy .box{border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:#fff;font-size:11px;line-height:1.55}
+  .deploy .box b{display:block;font-size:12px;margin-bottom:3px}
+  .deploy .box .m{color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="header">
+    <div>
+      <h1>系统总体架构图</h1>
+      <div class="desc">Vue 3 → Spring Cloud Gateway → 5 个业务微服务 → MySQL / Redis / Milvus / vLLM</div>
+    </div>
+    <div class="tag">Architecture · 分层与调用关系</div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="ptitle"><span class="num" style="background:var(--blue)">A</span>四层架构与组件职责
+        <small>统一入口 · 服务解耦 · 存储与推理分离</small></div>
+
+      <div class="layer">
+        <div class="layer-label">01 接入层 · CLIENT</div>
+        <div class="row">
+          <div class="node"><div class="n">Vue 3 管理后台</div>
+            <div class="d">登录 / 选角色 / 动态菜单 / AI 客服 / 人工工作台 / 会话记录 / 运营统计</div>
+            <div class="p mono">Vite 6 · Element Plus · :5173</div></div>
+          <div class="node amber"><div class="n">Python doc_extractor</div>
+            <div class="d">离线 PDF / DOCX / MD 解析，生成 Block IR 结构化中间表示</div>
+            <div class="p mono">CLI · pytest</div></div>
+        </div>
+      </div>
+      <div class="arrow-down">▼ <span class="arrow-tag">HTTP /api · RSA 加密登录 · SSE 流式</span> ▼</div>
+
+      <div class="layer">
+        <div class="layer-label">02 统一网关 · SPRING CLOUD GATEWAY</div>
+        <div class="row">
+          <div class="node"><div class="n">service-gateway · AuthGlobalFilter（WebFlux）</div>
+            <div class="d">白名单放行；JWT HS256 验签 + Redis <span class="mono">hasKey(jwt:session:{jti})</span> 白名单会话；
+              注入 <span class="mono">X-User-Id / X-Role-Id / X-Jti / X-Exp / X-Doc-Levels</span> 可信头</div>
+            <div class="p mono">:9080</div></div>
+        </div>
+      </div>
+      <div class="arrow-down">▼ <span class="arrow-tag">StripPrefix 路由转发 · 下游不信任客户端头</span> ▼</div>
+
+      <div class="layer">
+        <div class="layer-label">03 业务微服务 · SPRING BOOT 3.5.16</div>
+        <div class="row">
+          <div class="node"><div class="n">user-permissions</div>
+            <div class="d">登录注册 · RBAC 五表 · 动态菜单 · RSA 密钥 · 会话管理 · 权限核验</div>
+            <div class="p mono">:8010</div></div>
+          <div class="node teal"><div class="n">ai-service</div>
+            <div class="d">RAG 问答 · SSE 流式 · 知识库 · 会话记忆 · 运营统计 · 转人工意图识别</div>
+            <div class="p mono">:8022</div></div>
+        </div>
+        <div class="row">
+          <div class="node amber"><div class="n">human-customer-service</div>
+            <div class="d">排队 / 分配 / 实时转发 · REST + Netty WebSocket · Redis Pub/Sub</div>
+            <div class="p mono">REST :8030 / WS :8031</div></div>
+          <div class="node purple"><div class="n">document-tool</div>
+            <div class="d">PDF / DOCX / MD 提取与切块 · 内部工具</div>
+            <div class="p mono">:8020</div></div>
+          <div class="node red"><div class="n">pay-service</div>
+            <div class="d">预留扩展模块</div>
+            <div class="p mono">—</div></div>
+        </div>
+      </div>
+      <div class="arrow-down">▼ <span class="arrow-tag">权限核验 · 向量检索 · 模型推理 · 会话持久化</span> ▼</div>
+
+      <div class="layer" style="margin-bottom:0">
+        <div class="layer-label">04 数据与推理层 · STORAGE &amp; INFERENCE</div>
+        <div class="row">
+          <div class="node"><div class="n">MySQL 8.0</div><div class="d">RBAC / 会话 / 知识元数据</div><div class="p mono">:3308</div></div>
+          <div class="node"><div class="n">Redis 7</div><div class="d">JWT 白名单 / 人工队列 / 缓存 / Pub-Sub</div><div class="p mono">:6379</div></div>
+          <div class="node teal"><div class="n">Milvus 2.5</div><div class="d">FLOAT_VECTOR(1024) · COSINE · 密级下推</div><div class="p mono">gRPC :19530</div></div>
+        </div>
+        <div class="row">
+          <div class="node purple"><div class="n">vLLM OpenAI 兼容接口</div>
+            <div class="d">对话 qwen3.5-4b（:8000）+ 向量 bge-m3（:8001）</div>
+            <div class="p mono">Mac MLX / GPU Docker</div></div>
+          <div class="node amber"><div class="n">硅基流动 SiliconFlow</div>
+            <div class="d">bge-reranker-v2-m3 精排（可降级跳过）</div>
+            <div class="p mono">HTTPS API</div></div>
+          <div class="node teal"><div class="n">本地 RAG 快照</div>
+            <div class="d">进程内 JSON 备选，便于无 Milvus 调试</div>
+            <div class="p mono">fallback</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="ptitle"><span class="num" style="background:var(--teal)">B</span>关键通信契约</div>
+        <div class="card" style="margin-bottom:0">
+          <table>
+            <tr><th>链路</th><th>协议与端口</th><th>关键约定</th></tr>
+            <tr><td>前端 → 网关</td><td class="mono">HTTP :9080</td><td>RSA 加密密码；Bearer JWT；SSE 流式</td></tr>
+            <tr><td>前端 → 人工服务</td><td class="mono">WS :8031</td><td>握手 URL 携带 <span class="mono">ws?token=</span>，握手期校验 JWT + 角色</td></tr>
+            <tr><td>网关 → 微服务</td><td class="mono">HTTP 内网</td><td><span class="mono">/user-serv</span> / <span class="mono">/ai-serv</span> 等 StripPrefix</td></tr>
+            <tr><td>ai-service → user-permissions</td><td class="mono">HTTP :8010</td><td><span class="mono">/system_front/menus</span>，2s/3s 超时、15s 熔断</td></tr>
+            <tr><td>服务 → MySQL / Redis</td><td class="mono">:3308 / :6379</td><td>MyBatis-Plus / RedisTemplate + Lua</td></tr>
+            <tr><td>服务 → Milvus</td><td class="mono">gRPC :19530</td><td>COSINE + <span class="mono">level IN</span> 标量过滤下推</td></tr>
+            <tr><td>服务 → vLLM</td><td class="mono">:8000 / :8001</td><td>OpenAI 兼容 <span class="mono">/v1/chat/completions</span>、<span class="mono">/v1/embeddings</span></td></tr>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:14px">
+        <div class="ptitle"><span class="num" style="background:var(--amber)">C</span>部署模式（双栈）</div>
+        <div class="deploy">
+          <div class="box" style="border-color:var(--teal-bd);background:var(--teal-bg)">
+            <b style="color:#0b7d73">Mac 本地开发</b>
+            <span class="m">vLLM-Metal / MLX 原生进程<br><span class="mono">./start-mac.sh</span><br>
+              qwen3.5-4b :8000 · bge-m3 :8001<br>权重位于 <span class="mono">~/vllm-models</span></span>
+          </div>
+          <div class="box" style="border-color:var(--purple-bd);background:var(--purple-bg)">
+            <b style="color:#6045bd">GPU 服务器生产</b>
+            <span class="m">linux/amd64 Docker 镜像<br>
+              <span class="mono">vllm-chat:qwen3.5-4b</span><br>
+              <span class="mono">vllm-embed:bge-m3</span><br>权重内置 · 驱动 ≥ R575</span>
+          </div>
+        </div>
+        <div class="kv" style="margin-top:9px">
+          <b>构建与编排</b>：Maven 多模块独立构建；<span class="mono">vllm/build-images.sh</span> 打包推理镜像，
+          <span class="mono">vllm/docker-compose.yml</span> 统一编排。<b>配置</b>：<span class="mono">application-vllm.yaml</span> 用环境变量切换本地/云端端点。
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:14px">
+        <div class="ptitle"><span class="num" style="background:var(--purple)">D</span>技术栈速览</div>
+        <div>
+          <span class="pill">Spring Boot 3.5.16</span><span class="pill">Spring Cloud 2025.0.3</span>
+          <span class="pill">Spring Cloud Gateway</span><span class="pill">MyBatis-Plus</span>
+          <span class="pill">Spring Security / BCrypt</span><span class="pill">Java 17</span>
+          <span class="pill">Vue 3.5 + Vite 6</span><span class="pill">Element Plus</span>
+          <span class="pill">Pinia + Vue Router</span><span class="pill">Netty 4</span>
+          <span class="pill">Milvus 2.5 Java SDK</span><span class="pill">vLLM 0.32 / MLX</span>
+          <span class="pill">JWT HS256 + RSA</span><span class="pill">SSE</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div><b>AI-Customer-Service-Java</b> · 系统总体架构图</div>
+    <div>源文件：docs/architecture.html · 由 docs/render_diagrams.py 生成 PNG</div>
+  </div>
+</div>
+</body>
+</html>
