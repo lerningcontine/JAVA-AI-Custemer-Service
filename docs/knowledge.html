@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>知识库数据模型图 · AI-Customer-Service-Java</title>
+<link rel="stylesheet" href="diagram-style.css">
+<style>
+  .grid{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;margin-top:16px}
+  .flow{display:flex;align-items:stretch;gap:6px}
+  .step{flex:1;border:1px solid var(--blue-bd);border-radius:10px;padding:10px 11px;background:var(--blue-bg)}
+  .step.teal{background:var(--teal-bg);border-color:var(--teal-bd)}
+  .step.amber{background:var(--amber-bg);border-color:var(--amber-bd)}
+  .step.purple{background:var(--purple-bg);border-color:var(--purple-bd)}
+  .step .idx{font-size:10px;font-weight:700;color:var(--blue)}
+  .step .t{font-size:12px;font-weight:700;margin:4px 0 3px}
+  .step .s{font-size:10px;color:var(--sub);line-height:1.5}
+  .step .m{display:block;margin-top:5px;font-size:9px;padding:2px 5px;border-radius:4px;
+    background:#fff;border:1px solid var(--line);color:#355aa8}
+  .arr{display:flex;align-items:center;color:#a7bbd8;font-size:13px}
+  .note{font-size:11px;color:var(--sub);line-height:1.65;margin-top:9px}
+  .note b{color:var(--ink)}
+  .code{background:#17335f;color:#fff;border-radius:9px;padding:10px 12px;font-size:11px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="header">
+    <div>
+      <h1>知识库数据模型与 Milvus 集合图</h1>
+      <div class="desc">知识类型（含密级）→ 文档 → 切块 → 1024 维向量，密级元数据随类型同步刷新</div>
+    </div>
+    <div class="tag">Knowledge · 入库与向量模型</div>
+  </div>
+
+  <div class="panel" style="margin-top:18px">
+    <div class="ptitle"><span class="num" style="background:var(--blue)">A</span>知识入库链路
+      <small>document-tool 提取切块 → bge-m3 向量化 → Milvus upsert</small></div>
+    <div class="flow">
+      <div class="step"><div class="idx">01</div><div class="t">知识类型 KnowledgeType</div>
+        <div class="s">name / level（L1~L4）<br>决定该类型全部切块密级</div><span class="m mono">MySQL</span></div>
+      <div class="arr">▶</div>
+      <div class="step amber"><div class="idx">02</div><div class="t">文档 Archive</div>
+        <div class="s">PDF / DOCX / MD 解析<br>幂等键 sha256(title + typeId)</div><span class="m mono">document-tool</span></div>
+      <div class="arr">▶</div>
+      <div class="step"><div class="idx">03</div><div class="t">切块 KnowledgeChunk</div>
+        <div class="s">chunkId = archiveId:index<br>记录原文偏移与切块策略</div><span class="m mono">MySQL</span></div>
+      <div class="arr">▶</div>
+      <div class="step teal"><div class="idx">04</div><div class="t">Embedding</div>
+        <div class="s">bge-m3 · 1024 维<br>本地 8001 或 SiliconFlow</div><span class="m mono">vLLM / API</span></div>
+      <div class="arr">▶</div>
+      <div class="step purple"><div class="idx">05</div><div class="t">Milvus Collection</div>
+        <div class="s">ai_knowledge_chunks<br>COSINE + level/typeId INVERTED</div><span class="m mono">gRPC :19530</span></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="ptitle"><span class="num" style="background:var(--teal)">B</span>Milvus 集合字段与索引</div>
+      <table>
+        <tr><th>字段</th><th>类型</th><th>索引</th><th>说明</th></tr>
+        <tr><td class="mono">chunkId</td><td class="mono">VarChar</td><td>主键</td><td><span class="mono">archiveId:index</span>，入库幂等键</td></tr>
+        <tr><td class="mono">vector</td><td class="mono">FloatVector(1024)</td><td class="mono">AUTOINDEX / COSINE</td><td>bge-m3 向量</td></tr>
+        <tr><td class="mono">level</td><td class="mono">VarChar</td><td class="mono">INVERTED</td><td>资料密级 L1~L4，检索时下推过滤</td></tr>
+        <tr><td class="mono">typeId / category</td><td class="mono">VarChar</td><td class="mono">INVERTED</td><td>所属知识类型 ID / 名称</td></tr>
+        <tr><td class="mono">archiveId / title / fileType</td><td class="mono">VarChar</td><td><span class="mono">archiveId</span> INVERTED</td><td>文档溯源信息</td></tr>
+        <tr><td class="mono">content</td><td class="mono">VarChar</td><td>—</td><td>切块正文</td></tr>
+        <tr><td class="mono">idx / startPos / endPos / chunkLength</td><td class="mono">Int64</td><td>—</td><td>块序号与原文偏移</td></tr>
+        <tr><td class="mono">strategy / chunkSize / chunkOverlap</td><td class="mono">VarChar / Int64</td><td>—</td><td>切块策略与参数</td></tr>
+        <tr><td class="mono">remark / model / dimension / createdAt</td><td class="mono">VarChar / Int64</td><td>—</td><td>业务备注与向量元信息</td></tr>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="ptitle"><span class="num" style="background:var(--purple)">C</span>一致性与降级策略</div>
+      <div class="code mono">search(collection, vector, filter =
+  "level in ['L4'] and typeId == '...'",
+  limit = topK, metric_type = COSINE)</div>
+      <div class="note">
+        <b>一致性</b>：常规读取使用 <span class="mono">SESSION</span>（实测 10~30ms）；写入后 1.5 秒窗口内自动切换 <span class="mono">STRONG</span> 以覆盖同步延迟；
+        upsert 按 200 行分批。
+        <b>密级同步</b>：修改知识类型等级会同步刷新其下全部切块 <span class="mono">level</span>，无需重新向量化。
+        <b>降级</b>：<span class="mono">RAG_MILVUS_ENABLED=false</span> 切到进程内 JSON 快照，便于无 Milvus 环境调试；
+        <span class="mono">GET /api/chat/reference?chunkId=</span> 对单条切块再次校验密级，防止绕过检索过滤。
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div><b>AI-Customer-Service-Java</b> · 知识库数据模型与 Milvus 集合图</div>
+    <div>源文件：docs/knowledge.html · 由 docs/render_diagrams.py 生成 PNG</div>
+  </div>
+</div>
+</body>
+</html>

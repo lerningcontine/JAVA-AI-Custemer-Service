@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AI-Customer-Service-Java 项目全景图</title>
+<style>
+  :root{
+    --ink:#14233c; --sub:#5b6e8a; --line:#d7e2f2; --bg:#f5f8fd;
+    --blue:#3b74f5; --blue-bg:#eaf1ff; --teal:#0fa89a; --teal-bg:#e6f8f5;
+    --amber:#e98b1a; --amber-bg:#fff4e4; --purple:#7c5ce6; --purple-bg:#f1ecff;
+    --red:#e25555; --red-bg:#fdecec;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:#fff;
+    font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif;color:var(--ink)}
+  .canvas{width:1600px;margin:0 auto;padding:32px 36px 36px;background:#fff}
+  .mono{font-family:'SF Mono',Menlo,Consolas,monospace}
+
+  /* Header */
+  .header{display:flex;align-items:center;justify-content:space-between;
+    padding:22px 30px;border-radius:16px;color:#fff;
+    background:linear-gradient(115deg,#17335f 0%,#2354a8 55%,#0f8f9b 100%);
+    box-shadow:0 8px 24px rgba(23,51,95,.16)}
+  .header h1{margin:0;font-size:30px;letter-spacing:.3px;font-weight:700}
+  .header .desc{margin-top:7px;font-size:14px;opacity:.88}
+  .badges{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end;max-width:640px}
+  .badge{font-size:12px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.16);
+    border:1px solid rgba(255,255,255,.28);white-space:nowrap}
+
+  /* Layout */
+  .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:20px;margin-top:20px}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;
+    box-shadow:0 2px 10px rgba(20,35,60,.04)}
+  .panel-title{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:700;margin-bottom:14px}
+  .panel-title .num{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;
+    font-size:13px;color:#fff;background:var(--blue)}
+  .panel-title small{margin-left:auto;font-size:11px;color:var(--sub);font-weight:400}
+
+  /* Layer stack */
+  .layer{border:1px dashed var(--line);border-radius:11px;padding:10px 12px 12px;margin-bottom:10px;position:relative;background:#fafcff}
+  .layer-label{font-size:11px;font-weight:700;color:var(--sub);letter-spacing:.6px;margin-bottom:8px;text-transform:uppercase}
+  .nodes{display:flex;gap:9px;flex-wrap:wrap}
+  .node{flex:1;min-width:130px;border:1px solid #c5d8f8;border-radius:9px;padding:9px 11px;
+    background:var(--blue-bg)}
+  .node .n{font-size:13px;font-weight:700;line-height:1.35}
+  .node .d{font-size:11px;color:var(--sub);margin-top:4px;line-height:1.45}
+  .node .p{display:inline-block;margin-top:5px;font-size:10px;padding:2px 6px;border-radius:5px;
+    background:#fff;border:1px solid #c5d8f8;color:#355aa8}
+  .node.teal{background:var(--teal-bg);border-color:#b8e8e1}
+  .node.teal .p{border-color:#b8e8e1;color:#0b7d73}
+  .node.amber{background:var(--amber-bg);border-color:#f5d5a8}
+  .node.amber .p{border-color:#f5d5a8;color:#a86410}
+  .node.purple{background:var(--purple-bg);border-color:#d7caf8}
+  .node.purple .p{border-color:#d7caf8;color:#6045bd}
+  .node.red{background:var(--red-bg);border-color:#f3c6c6}
+  .node.red .p{border-color:#f3c6c6;color:#b43b3b}
+  .flow-arrow{text-align:center;font-size:15px;color:#9ab0cf;line-height:11px;margin:-3px 0 6px}
+
+  /* Right column cards */
+  .card{border:1px solid var(--line);border-radius:11px;padding:13px 15px;margin-bottom:14px;background:#fafcff}
+  .card:last-child{margin-bottom:0}
+  .card h3{margin:0 0 10px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:7px}
+  .chip{width:8px;height:8px;border-radius:50%;display:inline-block}
+  .steps{display:flex;flex-direction:column;gap:6px}
+  .step{display:flex;align-items:center;gap:8px;font-size:12px;background:#fff;border:1px solid var(--line);
+    border-radius:7px;padding:6px 9px}
+  .step b{color:var(--blue);font-size:11px;min-width:16px}
+  .step span{color:var(--ink)}
+  .step em{margin-left:auto;font-style:normal;font-size:10px;color:var(--sub)}
+
+  .levels{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+  .lv{border-radius:8px;padding:8px 6px;text-align:center;border:1px solid}
+  .lv b{display:block;font-size:15px}
+  .lv span{font-size:11px;color:var(--sub)}
+  .lv.l1{background:#fdecec;border-color:#f3c6c6;color:#c53b3b}
+  .lv.l2{background:#fff1e3;border-color:#f5d5a8;color:#c4740f}
+  .lv.l3{background:#eaf1ff;border-color:#c5d8f8;color:#2f62d4}
+  .lv.l4{background:#e6f8f5;border-color:#b8e8e1;color:#0b8b80}
+  .note{font-size:11px;color:var(--sub);line-height:1.6;margin-top:9px}
+  .note strong{color:var(--ink)}
+
+  .states{display:flex;align-items:center;gap:6px}
+  .state{flex:1;text-align:center;border:1px solid #c5d8f8;background:var(--blue-bg);border-radius:8px;padding:8px 4px;font-size:11px;font-weight:700}
+  .state.teal{background:var(--teal-bg);border-color:#b8e8e1}
+  .state.amber{background:var(--amber-bg);border-color:#f5d5a8}
+  .arrow{color:#9ab0cf;font-size:14px}
+  .kv{font-size:11px;color:var(--sub);margin-top:9px;line-height:1.65}
+  .kv b{color:var(--ink)}
+
+  /* Bottom RAG strip */
+  .rag{margin-top:20px}
+  .rag-flow{display:flex;align-items:stretch;gap:6px}
+  .rag-step{flex:1;min-width:0;border:1px solid var(--line);border-radius:9px;padding:10px 8px;
+    text-align:center;background:#fff}
+  .rag-step .idx{font-size:10px;font-weight:700;color:var(--blue)}
+  .rag-step .t{font-size:12px;font-weight:700;margin:4px 0 3px;line-height:1.3}
+  .rag-step .s{font-size:10px;color:var(--sub);line-height:1.4}
+  .rag-step.gate{background:var(--red-bg);border-color:#f3c6c6}
+  .rag-step.gate .idx{color:var(--red)}
+  .rag-step.ai{background:var(--purple-bg);border-color:#d7caf8}
+  .rag-step.ai .idx{color:var(--purple)}
+  .rag-step.data{background:var(--teal-bg);border-color:#b8e8e1}
+  .rag-step.data .idx{color:var(--teal)}
+  .rag-arr{display:flex;align-items:center;color:#a7bbd8;font-size:13px}
+
+  .footer{margin-top:16px;display:flex;justify-content:space-between;align-items:center;
+    font-size:11px;color:var(--sub);border-top:1px solid var(--line);padding-top:12px}
+  .footer b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="header">
+    <div>
+      <h1>AI-Customer-Service-Java · 企业档案资料智能客服系统</h1>
+      <div class="desc">RBAC 分级授权 × Milvus 密级下推 × RAG 引用溯源 × Netty 实时转人工</div>
+    </div>
+    <div class="badges">
+      <span class="badge">Java 17</span><span class="badge">Spring Boot 3.5</span>
+      <span class="badge">Spring Cloud 2025</span><span class="badge">Vue 3 + Vite 6</span>
+      <span class="badge">MySQL 8.0</span><span class="badge">Redis 7</span>
+      <span class="badge">Milvus 2.5</span><span class="badge">vLLM</span><span class="badge">Netty WS</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- LEFT: layered architecture -->
+    <div class="panel">
+      <div class="panel-title"><span class="num" style="background:var(--blue)">1</span>系统分层架构
+        <small>统一入口 · 服务解耦 · 数据与推理分离</small></div>
+
+      <div class="layer">
+        <div class="layer-label">接入层 · Client</div>
+        <div class="nodes">
+          <div class="node"><div class="n">Vue 3 管理后台</div><div class="d">登录 / 选角色 / 动态菜单 / AI 客服 / 人工工作台 / 会话记录 / 运营统计</div><div class="p mono">:5173</div></div>
+          <div class="node amber"><div class="n">Python doc_extractor</div><div class="d">离线文档解析 · Block IR 结构化</div><div class="p mono">CLI</div></div>
+        </div>
+      </div>
+      <div class="flow-arrow">▼ HTTP /api · RSA 加密登录 · SSE 流式</div>
+
+      <div class="layer">
+        <div class="layer-label">统一网关 · Spring Cloud Gateway</div>
+        <div class="nodes">
+          <div class="node"><div class="n">service-gateway · AuthGlobalFilter</div><div class="d">JWT HS256 验签 + Redis 白名单会话 hasKey(jti) + 注入 X-User-Id / X-Role-Id / X-Doc-Levels</div><div class="p mono">:9080</div></div>
+        </div>
+      </div>
+      <div class="flow-arrow">▼ StripPrefix 路由转发</div>
+
+      <div class="layer">
+        <div class="layer-label">业务微服务 · 5 + 1 模块</div>
+        <div class="nodes">
+          <div class="node"><div class="n">user-permissions</div><div class="d">登录注册 · RBAC 五表 · 动态菜单 · RSA 密钥 · 会话管理</div><div class="p mono">:8010</div></div>
+          <div class="node teal"><div class="n">ai-service</div><div class="d">RAG 问答 · SSE · 知识库 · 会话记忆 · 运营统计</div><div class="p mono">:8022</div></div>
+        </div>
+        <div class="nodes" style="margin-top:9px">
+          <div class="node amber"><div class="n">human-customer-service</div><div class="d">排队 / 分配 / 实时转发 · REST + Netty WS</div><div class="p mono">:8030 / :8031</div></div>
+          <div class="node purple"><div class="n">document-tool</div><div class="d">PDF / DOCX / MD 提取与切块</div><div class="p mono">:8020</div></div>
+          <div class="node red" style="min-width:100px"><div class="n">pay-service</div><div class="d">预留扩展</div><div class="p mono">—</div></div>
+        </div>
+      </div>
+      <div class="flow-arrow">▼ 权限核验 · 向量检索 · 模型推理 · 会话持久化</div>
+
+      <div class="layer" style="margin-bottom:0">
+        <div class="layer-label">数据与推理层 · Storage &amp; Inference</div>
+        <div class="nodes">
+          <div class="node"><div class="n">MySQL 8.0</div><div class="d">RBAC / 会话 / 知识元数据</div><div class="p mono">:3308</div></div>
+          <div class="node"><div class="n">Redis 7</div><div class="d">JWT 白名单 / 人工队列 / Pub-Sub</div><div class="p mono">:6379</div></div>
+          <div class="node teal"><div class="n">Milvus 2.5</div><div class="d">1024 维向量 + 密级过滤</div><div class="p mono">:19530</div></div>
+        </div>
+        <div class="nodes" style="margin-top:9px">
+          <div class="node purple"><div class="n">vLLM OpenAI API</div><div class="d">Mac: MLX / Metal 8000/8001 · GPU: Docker 镜像</div><div class="p mono">qwen3.5-4b / bge-m3</div></div>
+          <div class="node amber"><div class="n">硅基流动 Rerank</div><div class="d">bge-reranker-v2-m3 精排</div><div class="p mono">API</div></div>
+          <div class="node teal" style="min-width:110px"><div class="n">本地 RAG 快照</div><div class="d">JSON 降级</div><div class="p mono">fallback</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: security + levels + human -->
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span class="num" style="background:var(--teal)">2</span>权限校验链
+          <small>越权资料不进入召回与提示词</small></div>
+        <div class="card" style="margin-bottom:0">
+          <div class="steps">
+            <div class="step"><b>1</b><span>前端路由守卫</span><em>动态菜单 + 组件白名单</em></div>
+            <div class="step"><b>2</b><span>网关验签与白名单</span><em>JWT + Redis hasKey</em></div>
+            <div class="step"><b>3</b><span>AdminRoleFilter</span><em>实时查权限 / 15s 熔断</em></div>
+            <div class="step"><b>4</b><span>业务层密级收敛</span><em>docLevels ∩ clearance</em></div>
+            <div class="step"><b>5</b><span>Milvus 过滤下推</span><em>level IN + typeId</em></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:14px">
+        <div class="panel-title"><span class="num" style="background:var(--amber)">3</span>资料密级与角色授权
+          <small>按集合授权，非单向最高级</small></div>
+        <div class="levels">
+          <div class="lv l1"><b>L1</b><span>绝密</span></div>
+          <div class="lv l2"><b>L2</b><span>机密</span></div>
+          <div class="lv l3"><b>L3</b><span>内部</span></div>
+          <div class="lv l4"><b>L4</b><span>公开</span></div>
+        </div>
+        <div class="note">
+          <strong>角色按集合授权</strong>：如仅勾选 <span class="mono">[L1, L4]</span> 则不能访问 L2/L3；
+          <span class="mono">ROLE_ADMIN</span> 固定全等级。等级挂在知识类型上，修改类型等级同步刷新切块元数据，无需重新向量化。
+          权限服务不可用时按 <strong>L4 保守兜底</strong>；单条引用 <span class="mono">GET /api/chat/reference</span> 再次校验密级。
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:14px">
+        <div class="panel-title"><span class="num" style="background:var(--purple)">4</span>转人工实时会话
+          <small>Netty WebSocket + Redis Pub/Sub</small></div>
+        <div class="states">
+          <div class="state amber">WAITING<br><span style="font-weight:400;color:var(--sub)">FIFO 排队</span></div>
+          <div class="arrow">▶</div>
+          <div class="state teal">ACTIVE<br><span style="font-weight:400;color:var(--sub)">客服接待</span></div>
+          <div class="arrow">▶</div>
+          <div class="state">CLOSED<br><span style="font-weight:400;color:var(--sub)">归档评价</span></div>
+        </div>
+        <div class="kv">
+          <b>触发</b>：HumanTransferDetector 意图识别 → 返回 <span class="mono">transfer=true</span>；
+          <b>鉴权</b>：WS 握手校验 JWT + 角色；<b>一致性</b>：Redis Pub/Sub 跨实例同步、断线重连恢复上下文；
+          <b>权限隔离</b>：<span class="mono">human-service:view</span> 为人工客服角色专属，超管需切换角色进入工作台。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom: RAG chain -->
+  <div class="panel rag">
+    <div class="panel-title"><span class="num" style="background:#17335f">5</span>RAG 端到端主链路
+      <small>意图前置拦截 → 密级源头隔离 → 引用可溯源</small></div>
+    <div class="rag-flow">
+      <div class="rag-step"><div class="idx">01</div><div class="t">用户提问</div><div class="s">JSON / SSE</div></div>
+      <div class="rag-arr">▶</div>
+      <div class="rag-step gate"><div class="idx">02</div><div class="t">转人工意图</div><div class="s">命中即转 WS</div></div>
+      <div class="rag-arr">▶</div>
+      <div class="rag-step"><div class="idx">03</div><div class="t">会话历史</div><div class="s">MySQL + Redis</div></div>
+      <div class="rag-arr">▶</div>
+      <div class="rag-step gate"><div class="idx">04</div><div class="t">密级收敛</div><div class="s">X-Doc-Levels ∩ clearance</div></div>
+      <div class="rag-arr">▶</div>
+      <div class="rag-step data"><div class="idx">05</div><div class="t">Embedding</div><div class="s">bge-m3 · 1024 维</div></div>
+      <div class="rag-arr">▶</div>
+      <div class="rag-step data"><div class="idx">06</div><div class="t">向量召回</div><div class="s">Milvus COSINE + filter</div></div>
+      <div class="rag-arr">▶</div>
+      <div class="rag-step data"><div class="idx">07</div><div class="t">精排过滤</div><div class="s">reranker · topK 5</div></div>
+      <div class="rag-arr">▶</div>
+      <div class="rag-step"><div class="idx">08</div><div class="t">Prompt 拼装</div><div class="s">引用编号 + 历史预算</div></div>
+      <div class="rag-arr">▶</div>
+      <div class="rag-step ai"><div class="idx">09</div><div class="t">LLM 生成</div><div class="s">qwen3.5-4b · SSE</div></div>
+      <div class="rag-arr">▶</div>
+      <div class="rag-step ai"><div class="idx">10</div><div class="t">落库返回</div><div class="s">回答 + references + usage</div></div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div><b>AI-Customer-Service-Java</b> · 分层架构 / 权限模型 / 密级体系 / RAG 链路 / 转人工状态 一图总览</div>
+    <div>详见 README.md 与各章节独立大图（docs/images/）</div>
+  </div>
+</div>
+</body>
+</html>

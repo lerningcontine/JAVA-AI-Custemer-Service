@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>部署与网络拓扑架构图 · AI-Customer-Service-Java</title>
+<link rel="stylesheet" href="diagram-style.css">
+<style>
+  .grid{display:grid;grid-template-columns:1.5fr 1fr;gap:18px;margin-top:18px}
+  .zone{border:1px dashed var(--line);border-radius:11px;padding:10px 12px 12px;background:#fafcff;margin-bottom:8px}
+  .zone:last-child{margin-bottom:0}
+  .zone .zl{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--sub);letter-spacing:.5px;margin-bottom:8px}
+  .zone .zl .badge{font-size:9px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);background:#fff;color:#5b6e8a;font-weight:600}
+  .zone.public{background:#f8f6ff;border-color:var(--purple-bd)}
+  .zone.edge{background:#f0f6ff;border-color:var(--blue-bd)}
+  .zone.app{background:#f2fbf9;border-color:var(--teal-bd)}
+  .zone.data{background:#fff9f1;border-color:var(--amber-bd)}
+  .zone.model{background:#fdf4f4;border-color:var(--red-bd)}
+  .row{display:flex;gap:9px;flex-wrap:wrap}
+  .row + .row{margin-top:8px}
+  .n{flex:1;min-width:150px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff}
+  .n .t{font-size:12px;font-weight:700;line-height:1.3}
+  .n .d{font-size:10.5px;color:var(--sub);margin-top:3px;line-height:1.45}
+  .n .p{display:inline-block;margin-top:4px;font-size:9.5px;padding:2px 6px;border-radius:5px;background:#f4f8ff;border:1px solid var(--blue-bd);color:#355aa8}
+  .n.teal .p{background:#eafaf7;border-color:var(--teal-bd);color:#0b7d73}
+  .n.amber .p{background:#fff7ea;border-color:var(--amber-bd);color:#a86410}
+  .n.purple .p{background:#f5f0ff;border-color:var(--purple-bd);color:#6045bd}
+  .n.red .p{background:#fff0f0;border-color:var(--red-bd);color:#b43b3b}
+  .flow{text-align:center;font-size:11px;color:#8ba1c0;line-height:14px;margin:4px 0}
+  .flow span{display:inline-block;font-size:9.5px;color:#5b6e8a;background:#fff;border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin:0 6px}
+  .card{border:1px solid var(--line);border-radius:11px;padding:13px 15px;background:#fafcff;margin-bottom:13px}
+  .card:last-child{margin-bottom:0}
+  .card h3{margin:0 0 9px;font-size:13px;font-weight:700}
+  .kv{font-size:11px;color:var(--sub);line-height:1.65}
+  .kv b{color:var(--ink)}
+  .steps{counter-reset:s;padding:0;margin:0;list-style:none}
+  .steps li{counter-increment:s;position:relative;padding-left:24px;font-size:11px;color:var(--sub);line-height:1.7}
+  .steps li::before{content:counter(s);position:absolute;left:0;top:2px;width:17px;height:17px;border-radius:5px;
+    background:var(--blue);color:#fff;font-size:10px;display:grid;place-items:center;font-weight:700}
+  .steps li b{color:var(--ink)}
+  .stack{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stack .box{border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:#fff;font-size:10.5px;line-height:1.55;color:var(--sub)}
+  .stack .box b{display:block;font-size:11.5px;color:var(--ink);margin-bottom:3px}
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="header">
+    <div>
+      <h1>部署与网络拓扑架构图</h1>
+      <div class="desc">公网入口 → 统一网关 → 内网微服务区 → 数据与中间件区 → 双栈模型推理区</div>
+    </div>
+    <div class="tag">Deployment · 网络分区与端口</div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="zone public">
+        <div class="zl"><span class="badge">ZONE 0 · PUBLIC</span>外部访问区</div>
+        <div class="row">
+          <div class="n purple"><div class="t">用户浏览器 / 坐席工作台</div>
+            <div class="d">HTTPS / WSS 接入；密码 RSA 加密；Bearer JWT 与 SSE 流式消费</div>
+            <div class="p purple">公网 · 应用用户</div></div>
+          <div class="n purple"><div class="t">运维 / 离线语料处理</div>
+            <div class="d">Python doc_extractor 批量解析 PDF / DOCX / MD → Block IR</div>
+            <div class="p purple">内网运维机 · CLI</div></div>
+        </div>
+      </div>
+
+      <div class="flow">▼ <span>HTTPS 443 / TLS 终止（生产 Nginx 可选）</span> ▼</div>
+
+      <div class="zone edge">
+        <div class="zl"><span class="badge">ZONE 1 · EDGE</span>接入与入口层</div>
+        <div class="row">
+          <div class="n"><div class="t">Vue 3 静态站点</div>
+            <div class="d">开发 Vite :5173 代理 /api → 网关；生产 Nginx 托管 dist 静态资源</div>
+            <div class="p mono">:5173 / Nginx 80,443</div></div>
+          <div class="n"><div class="t">service-gateway · AuthGlobalFilter</div>
+            <div class="d">唯一业务入口；JWT HS256 验签 + Redis 白名单会话；注入可信头并按 StripPrefix 路由</div>
+            <div class="p mono">:9080</div></div>
+          <div class="n teal"><div class="t">Netty WebSocket 直连入口</div>
+            <div class="d">转人工实时消息通道；握手期校验 ws?token= 与 Redis 会话，绕过 HTTP 网关</div>
+            <div class="p teal mono">WS :8031</div></div>
+        </div>
+      </div>
+
+      <div class="flow">▼ <span>内网 HTTP · StripPrefix 转发 · 服务间按服务名/端口调用</span> ▼</div>
+
+      <div class="zone app">
+        <div class="zl"><span class="badge">ZONE 2 · APPLICATION</span>内网微服务区 · 可独立水平扩展</div>
+        <div class="row">
+          <div class="n"><div class="t">user-permissions</div>
+            <div class="d">登录注册 / RBAC / 动态菜单 / 角色密级 / 会话管理</div>
+            <div class="p mono">:8010</div></div>
+          <div class="n teal"><div class="t">ai-service</div>
+            <div class="d">RAG 问答 / SSE / 知识库 / 会话记忆 / 运营统计</div>
+            <div class="p teal mono">:8022</div></div>
+          <div class="n amber"><div class="t">human-customer-service</div>
+            <div class="d">REST 会话与坐席管理（WS 由同进程 :8031 暴露）</div>
+            <div class="p amber mono">:8030 / :8031</div></div>
+        </div>
+        <div class="row">
+          <div class="n purple"><div class="t">document-tool</div>
+            <div class="d">文档提取与切块内部工具，仅经网关 /doc-tool/** 访问</div>
+            <div class="p purple mono">:8020</div></div>
+          <div class="n"><div class="t">pay-service（预留）</div>
+            <div class="d">Maven 子模块占位，暂无运行实例</div>
+            <div class="p mono">—</div></div>
+        </div>
+      </div>
+
+      <div class="flow">▼ <span>MyBatis-Plus / RedisTemplate / Milvus gRPC / OpenAI HTTP</span> ▼</div>
+
+      <div class="zone data">
+        <div class="zl"><span class="badge">ZONE 3 · DATA</span>数据与中间件区（仅内网可达）</div>
+        <div class="row">
+          <div class="n amber"><div class="t">MySQL 8.0</div>
+            <div class="d">RBAC 五表 + 角色密级、会话问答、知识元数据</div>
+            <div class="p amber mono">:3308 · ai_customer_service</div></div>
+          <div class="n amber"><div class="t">Redis 7</div>
+            <div class="d">JWT 白名单会话 / 人工排队与心跳 / Pub-Sub / 缓存</div>
+            <div class="p amber mono">:6379</div></div>
+          <div class="n amber"><div class="t">Milvus 2.5 standalone</div>
+            <div class="d">ai_knowledge_chunks · FLOAT_VECTOR(1024) · COSINE</div>
+            <div class="p amber mono">gRPC :19530</div></div>
+        </div>
+      </div>
+
+      <div class="flow">▼ <span>OpenAI 兼容 /v1/embeddings、/v1/chat/completions</span> ▼</div>
+
+      <div class="zone model" style="margin-bottom:12px">
+        <div class="zl"><span class="badge">ZONE 4 · INFERENCE</span>模型推理区 · 双栈部署</div>
+        <div class="row">
+          <div class="n red"><div class="t">vLLM 对话服务 · qwen3.5-4b</div>
+            <div class="d">SSE 流式生成；请求固定关闭 thinking；Mac MLX 4bit / GPU BF16 镜像</div>
+            <div class="p red mono">:8000</div></div>
+          <div class="n red"><div class="t">vLLM 向量服务 · bge-m3</div>
+            <div class="d">--runner pooling；固定 1024 维，禁止传 dimensions 参数</div>
+            <div class="p red mono">:8001</div></div>
+          <div class="n amber"><div class="t">硅基流动 SiliconFlow（外部）</div>
+            <div class="d">bge-reranker-v2-m3 精排；无 Key 或超时应答可降级跳过</div>
+            <div class="p amber mono">HTTPS API · 可选</div></div>
+        </div>
+      </div>
+
+      <div class="panel" style="padding:12px 15px">
+        <div class="ptitle" style="margin-bottom:7px"><span class="num" style="background:var(--red)">!</span>安全边界与流量约束</div>
+        <div class="kv">
+          <b>仅网关与 WS :8031 对公网暴露</b>；MySQL / Redis / Milvus / 业务微服务端口均绑定内网，不开放外网入站。
+          <b>可信头防伪造</b>：网关先清除客户端传入的 <span class="mono">X-User-Id / X-Role-Id / X-Jti / X-Doc-Levels</span> 再注入，下游服务不接受未验签请求直连。
+          <b>密级过滤下推</b>：角色密级集合在风控链路收敛后进入 Milvus <span class="mono">level IN [...]</span> 过滤，避免召回后再过滤造成越权泄漏。
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="ptitle"><span class="num" style="background:var(--blue)">A</span>端口与访问矩阵</div>
+        <table>
+          <tr><th>端口</th><th>组件</th><th>可见范围</th><th>协议 / 用途</th></tr>
+          <tr><td class="mono">80 / 443</td><td>Nginx（生产）</td><td>公网</td><td>HTTPS 终止 + 静态资源</td></tr>
+          <tr><td class="mono">5173</td><td>Vite Dev</td><td>本机</td><td>开发代理 /api → 9080</td></tr>
+          <tr><td class="mono">9080</td><td>service-gateway</td><td>公网 / 入口</td><td>HTTP + SSE，唯一 API 入口</td></tr>
+          <tr><td class="mono">8031</td><td>Netty WS</td><td>公网 / 入口</td><td>WSS 转人工实时消息</td></tr>
+          <tr><td class="mono">8010 / 8020 / 8022 / 8030</td><td>业务微服务</td><td>内网</td><td>HTTP，网关 StripPrefix 转发</td></tr>
+          <tr><td class="mono">3308 / 6379</td><td>MySQL / Redis</td><td>内网</td><td>持久化 / 会话与队列</td></tr>
+          <tr><td class="mono">19530</td><td>Milvus</td><td>内网</td><td>gRPC 向量检索</td></tr>
+          <tr><td class="mono">8000 / 8001</td><td>vLLM chat / embed</td><td>内网</td><td>OpenAI 兼容 HTTP</td></tr>
+        </table>
+      </div>
+
+      <div class="panel" style="margin-top:14px">
+        <div class="ptitle"><span class="num" style="background:var(--teal)">B</span>启动顺序与健康检查</div>
+        <ol class="steps">
+          <li><b>基础设施</b>：启动 MySQL 8（:3308）、Redis 7（:6379）、Milvus 2.5（:19530），执行 <span class="mono">init.sql</span> 建库建表。</li>
+          <li><b>推理服务</b>：Mac 执行 <span class="mono">VLLM_SERVICES=both ./start-mac.sh</span>；GPU 服务器执行 <span class="mono">docker compose up -d</span>；校验 <span class="mono">/health</span> 与 <span class="mono">/v1/models</span>。</li>
+          <li><b>后端服务</b>：按 <span class="mono">user-permissions :8010 → document-tool :8020 → ai-service :8022 → human-customer-service :8030/8031 → service-gateway :9080</span> 顺序启动。</li>
+          <li><b>前端</b>：开发执行 <span class="mono">npm run dev</span>（:5173）；生产构建 <span class="mono">dist</span> 交 Nginx 托管，接口与 WS 反代到入口层。</li>
+          <li><b>冒烟验证</b>：登录取 JWT → 网关带 Token 请求菜单 → 发起一次 RAG 问答（校验 SSE 与引用）→ 触发转人工并建立 WSS 连接。</li>
+        </ol>
+      </div>
+
+      <div class="panel" style="margin-top:14px">
+        <div class="ptitle"><span class="num" style="background:var(--purple)">C</span>推理区双栈对照</div>
+        <div class="stack">
+          <div class="box" style="border-color:var(--teal-bd);background:#f2fbf9">
+            <b style="color:#0b7d73">Mac · 本地开发</b>
+            vLLM-Metal / MLX 原生进程<br>
+            <span class="mono">Qwen3.5-4B-MLX-4bit</span><br>
+            <span class="mono">BAAI/bge-m3</span><br>
+            权重：<span class="mono">~/vllm-models</span><br>
+            无 CUDA，Docker 镜像不可运行
+          </div>
+          <div class="box" style="border-color:var(--purple-bd);background:#f8f6ff">
+            <b style="color:#6045bd">GPU 服务器 · 生产</b>
+            linux/amd64 Docker 镜像<br>
+            <span class="mono">vllm-chat:qwen3.5-4b</span><br>
+            <span class="mono">vllm-embed:bge-m3</span><br>
+            CUDA 12.9 · 驱动 ≥ R575<br>
+            权重内置，运行期不访问 HF
+          </div>
+        </div>
+        <div class="kv" style="margin-top:9px">
+          <b>解耦点</b>：<span class="mono">application-vllm.yaml</span> 通过环境变量切换 chat / embed 的 base-url 与模型名；Java 侧 <span class="mono">VllmClient</span> 统一封装 OpenAI 兼容协议。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div><b>AI-Customer-Service-Java</b> · 部署与网络拓扑架构图（与 10-architecture.png 逻辑架构图互补）</div>
+    <div>源文件：docs/deployment.html · 由 docs/render_diagrams.py 生成 PNG</div>
+  </div>
+</div>
+</body>
+</html>

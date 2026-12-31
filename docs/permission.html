@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>权限体系图 · AI-Customer-Service-Java</title>
+<link rel="stylesheet" href="diagram-style.css">
+<style>
+  .grid{display:grid;grid-template-columns:1.32fr 1fr;gap:18px;margin-top:18px}
+  .grid2{display:grid;grid-template-columns:1fr 1.25fr;gap:18px;margin-top:16px}
+  .er{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tbl{border:1px solid var(--blue-bd);border-radius:9px;padding:9px 11px;background:var(--blue-bg)}
+  .tbl .tn{font-size:12px;font-weight:700;color:#2b5bc7}
+  .tbl .cols{font-size:10px;color:var(--sub);margin-top:4px;line-height:1.55}
+  .tbl.teal{background:var(--teal-bg);border-color:var(--teal-bd)}
+  .tbl.teal .tn{color:#0b7d73}
+  .tbl.amber{background:var(--amber-bg);border-color:var(--amber-bd)}
+  .tbl.amber .tn{color:#a86410}
+  .rel{text-align:center;font-size:10px;color:#5b6e8a;background:#fff;border:1px dashed var(--line);
+    border-radius:999px;padding:2px 8px;margin:0 6px}
+  .er-foot{font-size:11px;color:var(--sub);margin-top:10px;line-height:1.6}
+  .chain{display:flex;flex-direction:column;gap:7px}
+  .ch{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:8px;
+    padding:8px 10px;background:#fafcff;font-size:11px}
+  .ch .idx{width:21px;height:21px;border-radius:6px;display:grid;place-items:center;
+    background:var(--blue);color:#fff;font-size:11px;font-weight:700;flex:none}
+  .ch .t{font-weight:700;font-size:12px}
+  .ch .s{color:var(--sub);margin-top:2px;line-height:1.4}
+  .ch.gate{background:var(--red-bg);border-color:var(--red-bd)}
+  .ch.gate .idx{background:var(--red)}
+  .ch.deep{background:var(--teal-bg);border-color:var(--teal-bd)}
+  .ch.deep .idx{background:var(--teal)}
+  .levels{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+  .lv{border-radius:9px;padding:9px 6px;text-align:center;border:1px solid}
+  .lv b{display:block;font-size:16px}
+  .lv span{font-size:11px;color:var(--sub)}
+  .lv.l1{background:#fdecec;border-color:#f3c6c6;color:#c53b3b}
+  .lv.l2{background:#fff1e3;border-color:#f5d5a8;color:#c4740f}
+  .lv.l3{background:#eaf1ff;border-color:#c5d8f8;color:#2f62d4}
+  .lv.l4{background:#e6f8f5;border-color:#b8e8e1;color:#0b8b80}
+  .formula{background:#17335f;color:#fff;border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.6;margin-bottom:9px}
+  .formula .m{font-size:13px;font-weight:700}
+  .note{font-size:11px;color:var(--sub);line-height:1.65}
+  .note b{color:var(--ink)}
+  .tag{font-size:10px;padding:2px 6px;border-radius:5px;background:var(--amber-bg);
+    border:1px solid var(--amber-bd);color:#a86410;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="header">
+    <div>
+      <h1>权限体系图 · RBAC + L1~L4 密级 + 五层校验</h1>
+      <div class="desc">按集合授权 · 检索源头隔离 · 越权资料不进入召回候选集与提示词</div>
+    </div>
+    <div class="tag">Permission · 模型与链路</div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="ptitle"><span class="num" style="background:var(--blue)">A</span>RBAC 核心表关系（ER）
+        <small>五表 + 角色密级扩展表</small></div>
+      <div class="er">
+        <div class="tbl"><div class="tn">sys_user · 用户</div>
+          <div class="cols mono">id PK · username UK · password_hash<br>status · is_deleted · data_scope</div></div>
+        <div class="tbl teal"><div class="tn">sys_role · 角色</div>
+          <div class="cols mono">id PK · role_code UK · role_name<br>data_scope(1/2/3/4) · status</div></div>
+        <div class="tbl amber"><div class="tn">sys_user_role · 用户角色关联</div>
+          <div class="cols mono">id PK · user_id FK · role_id FK<br>登录时选择本次生效角色</div></div>
+        <div class="tbl amber"><div class="tn">sys_role_permission · 角色权限关联</div>
+          <div class="cols mono">id PK · role_id FK · perm_id FK<br>多对多绑定菜单 / 按钮 / 接口</div></div>
+        <div class="tbl"><div class="tn">sys_permission · 权限/菜单</div>
+          <div class="cols mono">id PK · parent_id · perm_code<br>type(M/B/A) · path · component</div></div>
+        <div class="tbl teal"><div class="tn">sys_role_doc_level · 角色密级</div>
+          <div class="cols mono">role_id PK · doc_levels（如 L3,L4）<br>doc_level（兼容最高等级字段）</div></div>
+      </div>
+      <div class="er-foot">
+        <span class="rel">sys_user 1 : N sys_user_role N : 1 sys_role</span>
+        <span class="rel">sys_role 1 : N sys_role_permission N : 1 sys_permission</span>
+        <span class="rel">sys_role 1 : 1 sys_role_doc_level</span><br>
+        另有 <span class="mono">sys_setting</span>（默认注册角色 <span class="mono">default_role_id</span>）与
+        <span class="mono">human_setting</span>（人工客服接待上限 <span class="mono">agent_capacity</span>）。
+        权限类型 <span class="mono">M</span> 菜单 / <span class="mono">B</span> 按钮 / <span class="mono">A</span> 接口；
+        数据范围 <span class="mono">1</span> 全部 / <span class="mono">2</span> 本部门 / <span class="mono">3</span> 本部门及子部门 / <span class="mono">4</span> 仅本人。
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ptitle"><span class="num" style="background:var(--red)">B</span>五层权限校验链
+        <small>从入口到向量检索逐层收敛</small></div>
+      <div class="chain">
+        <div class="ch"><div class="idx">1</div><div>
+          <div class="t">前端路由守卫</div>
+          <div class="s">按 /system_front/menus 动态 addRoute；组件限定 COMPONENT_MAP 白名单；v-permission 控制按钮；未授权跳转 /403</div></div></div>
+        <div class="ch gate"><div class="idx">2</div><div>
+          <div class="t">网关 AuthGlobalFilter</div>
+          <div class="s">JWT HS256 验签 + Redis hasKey(jwt:session:{jti})；剔除客户端伪造身份头，注入可信 X-User-Id / X-Role-Id / X-Doc-Levels</div></div></div>
+        <div class="ch"><div class="idx">3</div><div>
+          <div class="t">服务内 AdminRoleFilter</div>
+          <div class="s">AuthzClient 实时向 user-permissions 核验权限与密级；2s 连接 / 3s 读取超时、15s 快速失败熔断，无本地缓存</div></div></div>
+        <div class="ch"><div class="idx">4</div><div>
+          <div class="t">业务层密级收敛</div>
+          <div class="s">角色 docLevels ∩ 请求 clearance；会话按 X-User-Id 归属隔离；GET /api/chat/reference 对单条切块再次校验</div></div></div>
+        <div class="ch deep"><div class="idx">5</div><div>
+          <div class="t">Milvus 过滤下推</div>
+          <div class="s">search(filter = "level in [...] and typeId == ...")，越权资料在召回阶段即被排除，不进入 Prompt</div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel">
+      <div class="ptitle"><span class="num" style="background:var(--amber)">C</span>资料密级 L1~L4（按集合授权）
+        <small>等级挂在知识类型上</small></div>
+      <div class="levels">
+        <div class="lv l1"><b>L1</b><span>绝密 · rank 1</span></div>
+        <div class="lv l2"><b>L2</b><span>机密 · rank 2</span></div>
+        <div class="lv l3"><b>L3</b><span>内部 · rank 3</span></div>
+        <div class="lv l4"><b>L4</b><span>公开 · rank 4</span></div>
+      </div>
+      <div class="formula mono">可访问等级 = X-Doc-Levels（角色集合） ∩ clearance（本次上限）<br>且结果永远 ⊆ 角色集合</div>
+      <div class="note">
+        <b>集合而非单向最高级</b>：角色仅勾选 <span class="mono">[L1, L4]</span> 时不能访问 L2/L3；
+        <span class="mono">ROLE_ADMIN</span> 固定 <span class="mono">L1,L2,L3,L4</span>。
+        <b>降级兜底</b>：权限服务不可用时按 <span class="mono">L4</span> 保守收敛；旧单值 docLevel 启动时展开为集合。
+        <b>元数据同步</b>：修改知识类型等级会同步刷新其下全部切块 <span class="mono">level</span>，无需重新向量化。
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ptitle"><span class="num" style="background:var(--purple)">D</span>角色权限矩阵
+        <small>专属权限隔离</small></div>
+      <table>
+        <tr><th>角色</th><th>编码</th><th>data_scope</th><th>典型能力与限制</th><th>文档等级</th></tr>
+        <tr><td>超级管理员</td><td class="mono">ROLE_ADMIN</td><td class="mono">1 全部</td>
+          <td>全部导航 + 操作权限 + 系统设置；不含人工工作台专属权限；可切换任意启用角色</td><td class="mono">L1,L2,L3,L4</td></tr>
+        <tr><td>管理员</td><td class="mono">ROLE_MANAGER</td><td class="mono">1 全部</td>
+          <td>全量导航、角色 CRUD、RAG 知识管理 / 文档切块；不可操作用户数据</td><td class="mono">默认 L1~L4</td></tr>
+        <tr><td>客服</td><td class="mono">ROLE_CUSTOMER_SERVICE</td><td class="mono">4 仅本人</td>
+          <td>AI 智能客服、会话记录、工作台统计</td><td>按角色配置</td></tr>
+        <tr><td>人工客服</td><td class="mono">ROLE_HUMAN_AGENT</td><td class="mono">4 仅本人</td>
+          <td><span class="tag">仅人工客服工作台 human-service:view</span> 无 AI 提问权限；唯一可接待客户角色</td><td class="mono">默认 L4</td></tr>
+        <tr><td>普通用户</td><td class="mono">ROLE_USER</td><td class="mono">4 仅本人</td>
+          <td>工作台、AI 智能客服、个人中心</td><td class="mono">默认 L4</td></tr>
+      </table>
+      <div class="note" style="margin-top:8px">
+        <b>专属权限保护</b>：<span class="mono">human-service:view</span> 为人工客服角色独占，管理员/超管在角色管理中不可分配给其他角色；
+        超管接待客户需在顶栏切换到「人工客服」角色。<span class="mono">system-settings:view</span> 仅超管可见。
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div><b>AI-Customer-Service-Java</b> · 权限体系图（RBAC ER / 校验链 / 密级集合 / 角色矩阵）</div>
+    <div>源文件：docs/permission.html · 由 docs/render_diagrams.py 生成 PNG</div>
+  </div>
+</div>
+</body>
+</html>

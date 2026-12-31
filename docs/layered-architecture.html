@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>架构层级图 · AI-Customer-Service-Java</title>
+<link rel="stylesheet" href="diagram-style.css">
+<style>
+  .grid{display:grid;grid-template-columns:1.85fr 1fr;gap:18px;margin-top:18px}
+  .tier{display:grid;grid-template-columns:152px 1fr;border:1px solid var(--line);border-radius:12px;
+    overflow:hidden;margin-bottom:10px;background:#fff}
+  .tier:last-of-type{margin-bottom:0}
+  .tier .lab{padding:11px 12px;color:#fff;display:flex;flex-direction:column;justify-content:center}
+  .tier .lab .lv{font-size:10px;letter-spacing:1px;opacity:.8;font-weight:700}
+  .tier .lab .nm{font-size:13px;font-weight:700;margin-top:2px;white-space:nowrap}
+  .tier .lab .en{font-size:9px;opacity:.78;margin-top:3px;letter-spacing:.4px}
+  .tier .body{padding:10px 12px;background:#fafcff}
+  .tier.l1 .lab{background:linear-gradient(135deg,#3b74f5,#5b8ff9)}
+  .tier.l2 .lab{background:linear-gradient(135deg,#1d5fd0,#3b74f5)}
+  .tier.l3 .lab{background:linear-gradient(135deg,#0fa89a,#16b8aa)}
+  .tier.l4 .lab{background:linear-gradient(135deg,#d98216,#e89b3c)}
+  .tier.l5 .lab{background:linear-gradient(135deg,#7c5ce6,#9478ee)}
+  .tier.l1 .body{background:#f3f7ff}
+  .tier.l2 .body{background:#eef4ff}
+  .tier.l3 .body{background:#f0fbf9}
+  .tier.l4 .body{background:#fff8ee}
+  .tier.l5 .body{background:#f6f3ff}
+  .comps{display:flex;gap:8px;flex-wrap:wrap}
+  .c{flex:1;min-width:130px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:#fff}
+  .c .t{font-size:11.5px;font-weight:700;line-height:1.3}
+  .c .d{font-size:10px;color:var(--sub);margin-top:3px;line-height:1.4}
+  .c .p{display:inline-block;margin-top:4px;font-size:9px;padding:1px 5px;border-radius:4px;
+    background:#f3f7ff;border:1px solid var(--blue-bd);color:#355aa8}
+  .c.teal .p{background:#eafaf7;border-color:var(--teal-bd);color:#0b7d73}
+  .c.amber .p{background:#fff7ea;border-color:var(--amber-bd);color:#a86410}
+  .c.purple .p{background:#f5f0ff;border-color:var(--purple-bd);color:#6045bd}
+  .link{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--sub);
+    padding:4px 0 4px 160px}
+  .link .bar{height:1px;flex:1;background:repeating-linear-gradient(90deg,#b9cae4 0 6px,transparent 6px 11px)}
+  .link .tag{background:#fff;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:#355aa8;font-weight:600}
+  .cross{border:1px solid var(--red-bd);border-radius:12px;background:var(--red-bg);padding:10px 12px;margin-top:10px}
+  .cross .ct{font-size:12px;font-weight:700;color:#b43b3b;margin-bottom:7px;display:flex;align-items:center;gap:7px}
+  .cross .ct span{font-size:9px;padding:2px 7px;border-radius:999px;background:#fff;border:1px solid var(--red-bd)}
+  .cross .items{display:flex;gap:7px;flex-wrap:wrap}
+  .cross .it{font-size:10px;background:#fff;border:1px solid var(--red-bd);border-radius:7px;padding:5px 9px;color:#2d4568;line-height:1.35}
+  .cross .it b{color:#b43b3b}
+  .card{border:1px solid var(--line);border-radius:11px;padding:13px 15px;background:#fafcff;margin-bottom:13px}
+  .card:last-child{margin-bottom:0}
+  .card h3{margin:0 0 9px;font-size:13px;font-weight:700}
+  .kv{font-size:11px;color:var(--sub);line-height:1.7}
+  .kv b{color:var(--ink)}
+  .rule{padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:#fff;margin-top:7px;font-size:10.5px;color:var(--sub);line-height:1.55}
+  .rule b{color:var(--ink)}
+  .rule.ok{border-color:var(--teal-bd);background:var(--teal-bg)}
+  .rule.no{border-color:var(--red-bd);background:var(--red-bg)}
+  .pill{display:inline-block;font-size:10px;padding:2px 7px;border-radius:5px;background:#fff;
+    border:1px solid var(--line);color:#355aa8;margin:2px 3px 0 0}
+  table{width:100%;border-collapse:collapse;font-size:11px}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;line-height:1.45}
+  th{background:#f0f5fc;font-weight:700;color:#2d4568}
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="header">
+    <div>
+      <h1>架构层级图</h1>
+      <div class="desc">L1 表现层 → L2 网关接入层 → L3 应用服务层 → L4 领域能力层 → L5 数据与基础设施层 · 横切关注点贯穿</div>
+    </div>
+    <div class="tag">Layered Architecture · 层级与依赖</div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="tier l1">
+        <div class="lab"><span class="lv">LAYER 01</span><span class="nm">表现层</span><span class="en">PRESENTATION</span></div>
+        <div class="body"><div class="comps">
+          <div class="c"><div class="t">Vue 3 页面与视图</div><div class="d">登录 / 选角色 / 工作台 / AI 客服 / 人工工作台 / 知识管理 / 会话记录 / 运营统计</div><div class="p mono">Vue Router · Pinia</div></div>
+          <div class="c"><div class="t">权限与路由守卫</div><div class="d">后端动态菜单生成路由；组件白名单；v-permission 按钮级控制</div><div class="p mono">Element Plus</div></div>
+          <div class="c"><div class="t">通信客户端</div><div class="d">RSA 密码加密 / Axios Bearer JWT / SSE 流式解析 / humanWs 客户端</div><div class="p mono">Vite 6 · :5173</div></div>
+        </div></div>
+      </div>
+
+      <div class="link"><span class="bar"></span><span class="tag">HTTPS /api · RSA · Bearer JWT · SSE · WSS</span><span class="bar"></span></div>
+
+      <div class="tier l2">
+        <div class="lab"><span class="lv">LAYER 02</span><span class="nm">网关接入层</span><span class="en">GATEWAY &amp; EDGE</span></div>
+        <div class="body"><div class="comps">
+          <div class="c"><div class="t">AuthGlobalFilter</div><div class="d">白名单放行；JWT HS256 验签；Redis hasKey(jwt:session:{jti}) 白名单会话校验</div><div class="p mono">WebFlux · :9080</div></div>
+          <div class="c"><div class="t">路由与可信头注入</div><div class="d">按 /user-serv /ai-serv /human-serv /doc-tool 前缀 StripPrefix 转发；注入 X-User-Id / X-Role-Id / X-Doc-Levels</div><div class="p mono">Spring Cloud Gateway</div></div>
+          <div class="c teal"><div class="t">Netty WS 握手鉴权</div><div class="d">独立实时通道，握手期校验 ws?token= 与 Redis 会话，接入人工会话 Hub</div><div class="p teal mono">:8031</div></div>
+        </div></div>
+      </div>
+
+      <div class="link"><span class="bar"></span><span class="tag">内网 HTTP · StripPrefix · 下游只信网关头</span><span class="bar"></span></div>
+
+      <div class="tier l3">
+        <div class="lab"><span class="lv">LAYER 03</span><span class="nm">应用服务层</span><span class="en">APPLICATION SERVICES</span></div>
+        <div class="body"><div class="comps">
+          <div class="c teal"><div class="t">user-permissions</div><div class="d">登录注册 / 角色切换 / 菜单下发 / 密级配置 / 会话吊销</div><div class="p mono">:8010</div></div>
+          <div class="c teal"><div class="t">ai-service</div><div class="d">RAG 问答 / SSE 流式 / 知识库 / 会话记忆 / 运营统计</div><div class="p teal mono">:8022</div></div>
+          <div class="c teal"><div class="t">human-customer-service</div><div class="d">转人工 REST / 坐席接待 / 排队分配 / 实时消息</div><div class="p teal mono">:8030 + :8031</div></div>
+          <div class="c teal"><div class="t">document-tool</div><div class="d">文档提取与切块内部工具（pay-service 预留）</div><div class="p teal mono">:8020</div></div>
+        </div></div>
+      </div>
+
+      <div class="link"><span class="bar"></span><span class="tag">领域服务调用 · 编排与事务边界</span><span class="bar"></span></div>
+
+      <div class="tier l4">
+        <div class="lab"><span class="lv">LAYER 04</span><span class="nm">领域能力层</span><span class="en">DOMAIN CAPABILITIES</span></div>
+        <div class="body"><div class="comps">
+          <div class="c amber"><div class="t">RBAC 与密级授权</div><div class="d">五表权限模型 + 角色 docLevels；X-Doc-Levels ∩ clearance 集合收敛</div><div class="p amber">AuthzServiceImpl</div></div>
+          <div class="c amber"><div class="t">RAG 检索与生成</div><div class="d">向量化 → Milvus 过滤召回 → 精排 → 提示词拼装 → 引用溯源</div><div class="p amber">RetrievalService</div></div>
+          <div class="c amber"><div class="t">会话记忆与统计</div><div class="d">MySQL 持久化 + Redis 缓存；按用户隔离；AI 解决率与 7 天趋势</div><div class="p amber">ChatMemoryStore</div></div>
+          <div class="c amber"><div class="t">转人工状态机</div><div class="d">意图识别 → WAITING / ACTIVE / CLOSED；FIFO 排队、心跳、看门狗</div><div class="p amber">HumanStateStore</div></div>
+          <div class="c amber"><div class="t">文档解析与切块</div><div class="d">Java document-tool + Python doc_extractor Block IR；双切块策略</div><div class="p amber">KnowledgeChunk</div></div>
+        </div></div>
+      </div>
+
+      <div class="link"><span class="bar"></span><span class="tag">DAO / SDK / OpenAI 兼容 HTTP</span><span class="bar"></span></div>
+
+      <div class="tier l5">
+        <div class="lab"><span class="lv">LAYER 05</span><span class="nm">数据与基础设施层</span><span class="en">DATA &amp; INFRASTRUCTURE</span></div>
+        <div class="body"><div class="comps">
+          <div class="c purple"><div class="t">MySQL 8.0 :3308</div><div class="d">RBAC / 角色密级 / 会话问答 / 知识元数据</div><div class="p purple">MyBatis-Plus</div></div>
+          <div class="c purple"><div class="t">Redis 7 :6379</div><div class="d">JWT 白名单 / 队列与心跳 / Pub-Sub / 缓存</div><div class="p purple">RedisTemplate + Lua</div></div>
+          <div class="c purple"><div class="t">Milvus 2.5 :19530</div><div class="d">FLOAT_VECTOR(1024) · COSINE · level IN 下推</div><div class="p purple">Java SDK / gRPC</div></div>
+          <div class="c purple"><div class="t">vLLM :8000 / :8001</div><div class="d">qwen3.5-4b 对话 · bge-m3 向量（Mac MLX / GPU Docker）</div><div class="p purple">OpenAI API</div></div>
+          <div class="c purple"><div class="t">外部精排服务</div><div class="d">硅基流动 bge-reranker-v2-m3，可降级跳过</div><div class="p purple">HTTPS</div></div>
+        </div></div>
+      </div>
+
+      <div class="cross">
+        <div class="ct"><span>CROSS-CUTTING</span>横切关注点 · 贯穿 L1 ~ L5</div>
+        <div class="items">
+          <div class="it"><b>认证</b> RSA + BCrypt + JWT HS256 + Redis 白名单</div>
+          <div class="it"><b>鉴权</b> 菜单/按钮权限 + L1~L4 密级集合收敛</div>
+          <div class="it"><b>协议</b> SSE status/meta/delta/done + WS 消息类型</div>
+          <div class="it"><b>韧性</b> 2s/3s 超时 · 15s 熔断 · 本地 RAG 快照降级</div>
+          <div class="it"><b>隔离</b> 用户级会话与队列隔离 · 可信头防伪造</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h3>层级职责速查</h3>
+        <table>
+          <tr><th>层级</th><th>职责</th><th>典型技术</th></tr>
+          <tr><td>L1 表现层</td><td>页面渲染、交互、权限指令、流式消费</td><td>Vue 3 / Vite / Element Plus</td></tr>
+          <tr><td>L2 网关接入层</td><td>统一入口、验签、会话校验、路由与头注入</td><td>Gateway WebFlux / Netty</td></tr>
+          <tr><td>L3 应用服务层</td><td>用例编排、接口暴露、事务与服务边界</td><td>Spring Boot 3.5</td></tr>
+          <tr><td>L4 领域能力层</td><td>权限/RAG/会话/转人工/文档的核心规则</td><td>领域 Service / Store</td></tr>
+          <tr><td>L5 基础设施层</td><td>持久化、缓存、向量检索、模型推理</td><td>MySQL / Redis / Milvus / vLLM</td></tr>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>分层依赖原则</h3>
+        <div class="rule ok"><b>✓ 允许</b>：上层依赖紧邻下层；L3 按用例编排多个 L4 能力；L4 通过接口/SDK 访问 L5；横切能力以过滤器、注解与配置注入各层。</div>
+        <div class="rule no"><b>✗ 禁止</b>：L5 反向调用上层；L1 直连 MySQL / Redis / Milvus；L3 绕过网关信任客户端身份头；业务层绕过 L4 密级集合直接构造 Milvus 过滤条件。</div>
+        <div class="rule"><b>关键边界</b>：身份认证在 L2 完成，细粒度授权在 L3/L4 完成，<b>密级过滤最终下推到 L5 的 Milvus 标量字段</b>，形成「验签 → 授权 → 收敛 → 下推」的单向链路。</div>
+      </div>
+
+      <div class="card">
+        <h3>与其他架构图的关系</h3>
+        <div class="kv">
+          <span class="pill">17-layered-architecture</span> 本图：按<b>架构层级与依赖方向</b>展开<br>
+          <span class="pill">10-architecture</span> 逻辑架构 + 通信契约 + 技术栈<br>
+          <span class="pill">16-deployment-architecture</span> 网络分区与端口部署拓扑<br>
+          <span class="pill">11-permission</span> RBAC ER + 五层权限校验链<br>
+          <span class="pill">12-flow</span> 端到端 RAG 与转人工业务流程
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div><b>AI-Customer-Service-Java</b> · 架构层级图（L1 ~ L5 + 横切关注点）</div>
+    <div>源文件：docs/layered-architecture.html · 由 docs/render_diagrams.py 生成 PNG</div>
+  </div>
+</div>
+</body>
+</html>
