@@ -54,9 +54,26 @@ public class RetrievalService {
     public List<VectorStore.Hit> search(String question, String typeId, String category,
                                         DataLevel clearance, int topK, boolean rerank,
                                         Double thresholdOverride) {
+        return searchByLevels(question, typeId, category, DataLevel.accessibleLevels(clearance),
+                topK, rerank, thresholdOverride);
+    }
+
+    /**
+     * 按「可访问文档等级集合」检索：只命中 level 属于 allowedLevels 的切块。
+     * 资料等级设置在各知识类型上（其下文档继承类型等级），角色在「角色管理 → 可访问文档等级」中
+     * 勾选任意可访问等级组合（如仅 L3、L4）；allowedLevels 为 null 表示不按等级过滤
+     * （管理端检索测试未指定等级），空集合表示无可访问资料直接返回空。
+     */
+    public List<VectorStore.Hit> searchByLevels(String question, String typeId, String category,
+                                                List<DataLevel> allowedLevels, int topK, boolean rerank,
+                                                Double thresholdOverride) {
+        if (allowedLevels != null && allowedLevels.isEmpty()) {
+            return new ArrayList<>();
+        }
         double threshold = settings.resolve(thresholdOverride);
         float[] qv = embedding.embed(List.of(question)).vectors().get(0);
-        List<VectorStore.Hit> hits = store.search(qv, Math.max(topK, rag.getCandidateLimit()), typeId, category, clearance);
+        List<VectorStore.Hit> hits = store.searchByLevels(qv, Math.max(topK, rag.getCandidateLimit()),
+                typeId, category, allowedLevels);
         if (hits.isEmpty()) {
             return new ArrayList<>();
         }

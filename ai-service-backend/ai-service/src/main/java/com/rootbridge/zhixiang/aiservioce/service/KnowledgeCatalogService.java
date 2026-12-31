@@ -1,5 +1,6 @@
 package com.rootbridge.zhixiang.aiservioce.service;
 
+import com.rootbridge.zhixiang.aiservioce.vector.DataLevel;
 import com.rootbridge.zhixiang.aiservioce.vector.KnowledgeChunk;
 import com.rootbridge.zhixiang.aiservioce.vector.KnowledgeType;
 import com.rootbridge.zhixiang.aiservioce.vector.TypeRepository;
@@ -62,19 +63,39 @@ public class KnowledgeCatalogService {
     }
 
     public KnowledgeType createType(String name, String description) {
-        return types.create(name, description, false);
+        return createType(name, description, DataLevel.DEFAULT);
     }
 
-    /** 更新类型；改名时同步刷新其下切块的 category，避免检索按名称过滤失效 */
+    public KnowledgeType createType(String name, String description, DataLevel level) {
+        return types.create(name, description, false, level == null ? DataLevel.DEFAULT : level);
+    }
+
+    /** 更新类型（保留现有资料等级）；改名时同步刷新其下切块的 category，避免检索按名称过滤失效 */
     public Map<String, Object> updateType(String id, String name, String description) {
+        return updateType(id, name, description, null);
+    }
+
+    /**
+     * 更新类型；改名时同步刷新其下切块的 category，避免检索按名称过滤失效。
+     * level 为 null 表示不修改资料等级；修改等级时同步重写该类型下全部切块的 level 元数据
+     * （不重新向量化，即时按新等级参与检索与访问控制）。
+     */
+    public Map<String, Object> updateType(String id, String name, String description, DataLevel level) {
         KnowledgeType before = requireType(id);
-        KnowledgeType after = types.update(id, name, description);
+        KnowledgeType after = types.update(id, name, description, level);
         int renamed = 0;
         if (!before.name().equals(after.name())) {
             renamed = store.renameType(id, after.name());
         }
+        boolean levelChanged = before.level() != after.level();
+        int updatedChunks = 0;
+        if (levelChanged) {
+            updatedChunks = store.updateLevelByTypeId(id, after.level());
+        }
         Map<String, Object> data = typeView(after, typeStats().get(id));
         data.put("renamedChunks", renamed);
+        data.put("levelChanged", levelChanged);
+        data.put("updatedChunks", updatedChunks);
         return data;
     }
 
@@ -185,6 +206,8 @@ public class KnowledgeCatalogService {
         m.put("description", t.description());
         m.put("builtin", t.builtin());
         m.put("createdAt", t.createdAt());
+        m.put("level", t.level().name());
+        m.put("levelLabel", t.level().label());
         m.put("docCount", stat == null ? 0 : stat[0]);
         m.put("chunkCount", stat == null ? 0 : stat[1]);
         return m;

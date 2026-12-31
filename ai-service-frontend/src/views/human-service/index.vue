@@ -13,7 +13,7 @@
             <el-tag size="small" type="info" effect="plain">Netty WebSocket · 8031</el-tag>
           </div>
           <div class="wb-sub">
-            {{ overview.agentName || '客服' }} · 每名客服最多同时接待 {{ overview.capacity || 3 }} 位客户 ·
+            {{ overview.agentName || '客服' }} · 每名客服最多同时接待 {{ overview.capacity || 10 }} 位客户 ·
             客户在 AI 问答中输入「转人工」后将自动分配给您
           </div>
         </div>
@@ -44,7 +44,7 @@
 
     <!-- 统计卡片 -->
     <el-row :gutter="16" class="wb-stats">
-      <el-col :xs="12" :sm="6" v-for="card in statCards" :key="card.key">
+      <el-col :xs="12" :sm="8" v-for="card in statCards" :key="card.key">
         <el-card shadow="never" class="stat-card">
           <div class="stat-item">
             <div class="stat-icon" :style="{ background: card.color }">
@@ -52,7 +52,7 @@
             </div>
             <div>
               <div class="stat-value">{{ card.value }}</div>
-              <div class="stat-label">{{ card.label }}</div>
+              <div class="stat-label" :title="card.hint || ''">{{ card.label }}</div>
             </div>
           </div>
         </el-card>
@@ -154,8 +154,10 @@
               :rows="3"
               resize="none"
               :disabled="activeSession.status !== 'ACTIVE'"
-              :placeholder="activeSession.status === 'ACTIVE' ? '输入回复内容，按 Ctrl + Enter 发送' : '会话已结束，仅可查看历史消息'"
+              :placeholder="activeSession.status === 'ACTIVE' ? '输入回复内容，Enter 发送，Shift + Enter 换行' : '会话已结束，仅可查看历史消息'"
               @keydown="onKeydown"
+              @compositionstart="enterSender.onCompositionStart"
+              @compositionend="enterSender.onCompositionEnd"
             />
             <div class="chat-input-foot">
               <div class="quick-replies">
@@ -194,10 +196,11 @@
 <script setup>
 import { ref, reactive, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
-import { Refresh, Loading, Service, ChatLineRound, UserFilled, Clock, ChatDotRound, CircleCheck, Bell } from '@element-plus/icons-vue'
+import { Refresh, Loading, Service, ChatLineRound, UserFilled, ChatDotRound, CircleCheck, Bell } from '@element-plus/icons-vue'
 import { markRaw } from 'vue'
 import { humanApi } from '@/api/human'
 import { createHumanWsClient } from '@/utils/humanWs'
+import { createEnterSender } from '@/utils/keyboard'
 
 const online = ref(true)
 const wsConnected = ref(false)
@@ -208,7 +211,7 @@ const overview = reactive({
   waitingCount: 0,
   myActiveCount: 0,
   todayServed: 0,
-  capacity: 3,
+  capacity: 10,
   online: false
 })
 const sessions = ref([])
@@ -386,8 +389,14 @@ const quickReplies = [
 
 const activeSession = computed(() => sessions.value.find((s) => s.id === activeId.value) || null)
 const statCards = computed(() => [
-  { key: 'online', label: '在线客服', value: overview.onlineAgents, color: '#409eff', icon: markRaw(UserFilled) },
-  { key: 'waiting', label: '排队等待', value: overview.waitingCount, color: '#e6a23c', icon: markRaw(Clock) },
+  {
+    key: 'pending',
+    label: '待处理用户数',
+    hint: '排队等待 + 我的进行中（当前尚未结束、需要人工客服处理的客户数）',
+    value: overview.waitingCount + overview.myActiveCount,
+    color: '#409eff',
+    icon: markRaw(UserFilled)
+  },
   { key: 'mine', label: '我的进行中', value: overview.myActiveCount, color: '#67c23a', icon: markRaw(ChatDotRound) },
   { key: 'served', label: '今日已服务', value: overview.todayServed, color: '#909399', icon: markRaw(CircleCheck) }
 ])
@@ -557,8 +566,10 @@ function sendMessage() {
   }
 }
 
+const enterSender = createEnterSender()
+
 function onKeydown(e) {
-  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+  if (enterSender.shouldSend(e)) {
     e.preventDefault()
     sendMessage()
   }

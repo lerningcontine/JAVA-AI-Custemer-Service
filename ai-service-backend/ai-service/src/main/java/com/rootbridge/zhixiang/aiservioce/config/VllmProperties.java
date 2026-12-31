@@ -106,9 +106,13 @@ public class VllmProperties {
     }
 
     public static class Embed {
-        private String baseUrl = "http://127.0.0.1:8001";
-        private String model = "bge-m3";
+        private String baseUrl = "https://api.siliconflow.cn";
+        private String model = "BAAI/bge-m3";
+        /** 重排模型：与向量模型解耦（硅基流动为 BAAI/bge-reranker-v2-m3，本地 vLLM 与向量共用） */
+        private String rerankModel = "BAAI/bge-reranker-v2-m3";
         private String apiKey = "";
+        /** 远端 OpenAI 兼容服务是否提供 vLLM 专属的 /tokenize 预检端点（硅基流动不提供，改用字符长度保守估算） */
+        private boolean tokenizeSupported = false;
         private int expectedDimension = 1024;
         private Duration connectTimeout = Duration.ofSeconds(5);
         private Duration readTimeout = Duration.ofSeconds(60);
@@ -127,6 +131,22 @@ public class VllmProperties {
 
         public void setModel(String model) {
             this.model = model;
+        }
+
+        public String getRerankModel() {
+            return rerankModel;
+        }
+
+        public void setRerankModel(String rerankModel) {
+            this.rerankModel = rerankModel;
+        }
+
+        public boolean isTokenizeSupported() {
+            return tokenizeSupported;
+        }
+
+        public void setTokenizeSupported(boolean tokenizeSupported) {
+            this.tokenizeSupported = tokenizeSupported;
         }
 
         public String getApiKey() {

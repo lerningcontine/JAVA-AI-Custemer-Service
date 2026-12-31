@@ -15,7 +15,9 @@ import com.rootbridge.zhixiang.userpermissions.mapper.SysUserMapper;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysUserRoleMapper;
 import com.rootbridge.zhixiang.userpermissions.service.AuthzService;
 import com.rootbridge.zhixiang.userpermissions.service.PasswordCryptoService;
+import com.rootbridge.zhixiang.userpermissions.service.RoleManageService;
 import com.rootbridge.zhixiang.userpermissions.service.SessionManager;
+import com.rootbridge.zhixiang.userpermissions.service.SystemSettingService;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
@@ -68,21 +70,20 @@ public class UserManageController {
     @Autowired
     private PasswordCryptoService passwordCryptoService;
 
-    /** 新增用户默认绑定 ROLE_USER(id=3)，与注册流程保持一致 */
-    @Value("${default.role-id:3}")
-    private Long defaultRoleId;
+    @Autowired
+    private RoleManageService roleManageService;
 
-    /** 全部正常角色（供超级管理员分配角色时选择） */
+    @Autowired
+    private SystemSettingService systemSettingService;
+
+    /**
+     * 全部角色（含停用），供角色管理页与用户管理分配角色时选择。
+     * 返回字段包含 docLevel / permIds / builtin / userCount / status 等；
+     * 用户管理页只展示 status=0 的正常角色。
+     */
     @GetMapping("/roles")
     public ReturnInformation roles() {
-        SysRoleExample example = new SysRoleExample();
-        example.createCriteria().andStatusEqualTo((byte) 0);
-        example.setOrderByClause("sort_order ASC, id ASC");
-        List<RoleVO> result = new ArrayList<>();
-        for (SysRole role : roleMapper.selectByExample(example)) {
-            result.add(RoleVO.of(role));
-        }
-        return ReturnInformation.of(200, result, "ok");
+        return ReturnInformation.of(200, roleManageService.listRoles(), "ok");
     }
 
     /** 超级管理员/管理员(data_scope=1) 看全部；普通角色(data_scope=4) 仅看本人 */
@@ -94,7 +95,7 @@ public class UserManageController {
         return ReturnInformation.of(200, users, "ok");
     }
 
-    /** 新增用户：需要 user:add 权限码（仅超级管理员拥有），支持 roleIds 多角色，未传时绑定默认角色 */
+    /** 新增用户：需要 user:add 权限码（仅超级管理员拥有），支持 roleIds 多角色，未传时绑定系统设置中的默认角色 */
     @PostMapping("/users")
     @Transactional(rollbackFor = Exception.class)
     public ReturnInformation create(@RequestHeader("X-User-Id") Long operatorId,
@@ -111,7 +112,7 @@ public class UserManageController {
             return ReturnInformation.of(409, null, "用户名已存在");
         }
 
-        List<Long> roleIds = resolveRoleIds(body, defaultRoleId);
+        List<Long> roleIds = resolveRoleIds(body, systemSettingService.getDefaultRoleId());
 
         Date now = new Date();
         String nickname = str(body.get("nickname"));

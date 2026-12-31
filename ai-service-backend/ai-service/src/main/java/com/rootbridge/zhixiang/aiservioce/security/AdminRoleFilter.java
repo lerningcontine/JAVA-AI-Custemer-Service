@@ -57,19 +57,35 @@ public class AdminRoleFilter extends OncePerRequestFilter {
         try {
             // AI 智能客服：按当前所选角色（X-Role-Id，缺省合并全部角色）校验 ai-chat:view 权限。
             // 人工客服账号（ROLE_HUMAN_AGENT）只负责在「人工客服工作台」接待客户，不作为 AI 提问入口；
-            // 所选角色同时用于收敛可检索密级（管理员/经理可到 L1，普通用户仅 L4）。
+            // 所选角色同时用于收敛可检索密级（取角色管理配置的文档访问密级 docLevel，缺省 L4）。
             if (isChatPath(request.getRequestURI())) {
                 Long roleId = parseRoleId(request.getHeader("X-Role-Id"));
                 String roleCode = request.getHeader("X-Role-Code");
                 boolean canAskAi;
                 String roles = "";
+                // 当前所选角色可访问文档等级集合（角色管理勾选，如 L3,L4）；兼容字段 docLevel 为其中最高等级。
+                // 权限服务不可用时按 L4 兜底（仅公开资料）
+                String docLevel = "L4";
+                String docLevels = "L4";
                 try {
                     AuthzClient.UserAuth auth = authzClient.getUserAuth(userId, roleId);
                     canAskAi = auth.hasPermission("ai-chat:view");
                     roles = String.join(",", auth.roles());
+                    if (auth.docLevel() != null && !auth.docLevel().isBlank()) {
+                        docLevel = auth.docLevel();
+                    }
+                    if (auth.docLevels() != null && !auth.docLevels().isEmpty()) {
+                        docLevels = String.join(",", auth.docLevels());
+                        docLevel = auth.docLevels().get(0);
+                    } else if (auth.docLevel() != null && !auth.docLevel().isBlank()) {
+                        docLevels = docLevel;
+                    }
                 } catch (AuthzClient.AuthzUnavailableException ignore) {
                     // 权限服务不可用时保持可用性：按 token 中的角色编码兜底（人工客服角色仍拒绝）
                     canAskAi = !"ROLE_HUMAN_AGENT".equals(roleCode);
+                    if (roleCode != null && !roleCode.isBlank()) {
+                        roles = roleCode;
+                    }
                 }
                 if (!canAskAi) {
                     writeJson(response, HttpStatus.FORBIDDEN, 403,
@@ -77,6 +93,29 @@ public class AdminRoleFilter extends OncePerRequestFilter {
                     return;
                 }
                 request.setAttribute("X-User-Roles", roles);
+                request.setAttribute("X-Doc-Clearance", docLevel);
+                request.setAttribute("X-Doc-Levels", docLevels);
+                chain.doFilter(request, response);
+                return;
+            }
+            // 会话记录 / 工作台运营统计：基于跨 AI 与人工客服会话数据，按当前所选角色的 sessions:view 权限校验
+            // （超级管理员 / 管理员 / 客服默认拥有；普通用户、人工客服角色无权限）
+            if (isSessionRecordPath(request.getRequestURI()) || isDashboardPath(request.getRequestURI())) {
+                Long roleId = parseRoleId(request.getHeader("X-Role-Id"));
+                boolean canView;
+                try {
+                    canView = authzClient.getUserAuth(userId, roleId).hasPermission("sessions:view");
+                } catch (AuthzClient.AuthzUnavailableException e) {
+                    writeJson(response, HttpStatus.SERVICE_UNAVAILABLE, 503, e.getMessage());
+                    return;
+                }
+                if (!canView) {
+                    String msg = isSessionRecordPath(request.getRequestURI())
+                            ? "无访问权限：当前角色无权查看会话记录"
+                            : "无访问权限：当前角色无权查看工作台统计";
+                    writeJson(response, HttpStatus.FORBIDDEN, 403, msg);
+                    return;
+                }
                 chain.doFilter(request, response);
                 return;
             }
@@ -96,6 +135,14 @@ public class AdminRoleFilter extends OncePerRequestFilter {
 
     private static boolean isChatPath(String uri) {
         return uri != null && (uri.equals("/api/chat") || uri.startsWith("/api/chat/"));
+    }
+
+    private static boolean isSessionRecordPath(String uri) {
+        return uri != null && (uri.equals("/api/session-records") || uri.startsWith("/api/session-records/"));
+    }
+
+    private static boolean isDashboardPath(String uri) {
+        return uri != null && (uri.equals("/api/dashboard") || uri.startsWith("/api/dashboard/"));
     }
 
     private static Long parseRoleId(String header) {

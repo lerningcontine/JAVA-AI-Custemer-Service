@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { authApi } from '@/api/auth'
-import { getToken, getUser, setAuth, clearAuth } from '@/utils/auth'
+import { getToken, getUser, setAuth, setUser, clearAuth } from '@/utils/auth'
 
 export const useUserStore = defineStore('user', {
   state: () => ({
@@ -40,6 +40,19 @@ export const useUserStore = defineStore('user', {
       this.token = ''
       this.userInfo = null
       clearAuth()
+    },
+    // 合并个人资料到本地登录态（昵称变更后顶栏等处立即生效，刷新后仍保留）
+    mergeProfile(profile) {
+      if (!this.userInfo || !profile) return
+      this.userInfo = {
+        ...this.userInfo,
+        nickname: profile.nickname || this.userInfo.nickname,
+        realName: profile.realName || '',
+        email: profile.email || '',
+        phone: profile.phone || '',
+        avatar: profile.avatar || ''
+      }
+      setUser(this.userInfo)
     },
     // 登录：成功码 code=200，data 为 LoginResponse（含 roles 角色列表与默认角色）
     async login(username, password) {

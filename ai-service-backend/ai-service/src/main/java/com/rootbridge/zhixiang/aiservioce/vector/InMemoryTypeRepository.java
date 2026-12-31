@@ -79,31 +79,33 @@ public class InMemoryTypeRepository implements TypeRepository {
     }
 
     @Override
-    public synchronized KnowledgeType create(String name, String description, boolean builtin) {
+    public synchronized KnowledgeType create(String name, String description, boolean builtin,
+                                             DataLevel level) {
         String n = TypeRepository.normalizeName(name);
         String d = TypeRepository.normalizeDescription(description);
         if (findByName(n).isPresent()) {
             throw new IllegalArgumentException("类型「" + n + "」已存在");
         }
         KnowledgeType t = new KnowledgeType("tp-" + UUID.randomUUID().toString().substring(0, 8),
-                n, d, builtin, System.currentTimeMillis());
+                n, d, builtin, System.currentTimeMillis(), level == null ? DataLevel.DEFAULT : level);
         store.put(t.id(), t);
         save();
         return t;
     }
 
     @Override
-    public synchronized KnowledgeType update(String id, String name, String description) {
+    public synchronized KnowledgeType update(String id, String name, String description, DataLevel level) {
         KnowledgeType old = findById(id).orElseThrow(() -> new IllegalArgumentException("类型不存在：" + id));
         String n = name == null ? old.name() : TypeRepository.normalizeName(name);
         String d = description == null ? old.description() : TypeRepository.normalizeDescription(description);
+        DataLevel lv = level == null ? old.level() : level;
         if (!n.equals(old.name())) {
             Optional<KnowledgeType> dup = findByName(n);
             if (dup.isPresent() && !dup.get().id().equals(id)) {
                 throw new IllegalArgumentException("类型「" + n + "」已存在");
             }
         }
-        KnowledgeType updated = new KnowledgeType(old.id(), n, d, old.builtin(), old.createdAt());
+        KnowledgeType updated = new KnowledgeType(old.id(), n, d, old.builtin(), old.createdAt(), lv);
         store.put(id, updated);
         save();
         return updated;
@@ -124,7 +126,8 @@ public class InMemoryTypeRepository implements TypeRepository {
             if (n.isEmpty() || findByName(n).isPresent()) {
                 continue;
             }
-            KnowledgeType t = new KnowledgeType(seedId(n), n, "内置知识类型", true, base + i++);
+            KnowledgeType t = new KnowledgeType(seedId(n), n, "内置知识类型", true, base + i++,
+                    DataLevel.DEFAULT);
             store.put(t.id(), t);
         }
     }

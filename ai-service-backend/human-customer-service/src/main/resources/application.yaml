@@ -36,15 +36,20 @@ human:
   netty:
     port: ${HUMAN_WS_PORT:8031}
     path: /ws
-  # 每个在线客服最多同时接待的客户数，超过则排队
-  agent-capacity: 3
+  # 每个在线客服最多同时接待的客户数默认值（首次启动/数据库 human_setting 未配置时使用；
+  # 超管可在「系统设置」页修改，保存后持久化到 human_setting 并立即生效）
+  agent-capacity: 10
   # 用户连接断开后保留会话的宽限秒数（期间重连可恢复），超时自动结束会话
   user-offline-close-seconds: 60
+  # ===== 排队 / 在线状态 / 进行中会话均保存在 Redis（human:chat:*）；以下为在线状态心跳参数 =====
+  # 在线客服心跳刷新间隔（毫秒）
+  online-heartbeat-ms: 5000
+  # 在线状态有效期（毫秒）：实例异常退出后，超过该时间未刷新即视为离线，看门狗会回收其会话
+  online-ttl-ms: 15000
+  # 看门狗执行间隔（毫秒）：清理过期在线状态、回收离线客服会话、修复排队队列
+  watchdog-interval-ms: 5000
   # 角色核验服务（user-permissions）
   authz-base-url: ${AUTHZ_BASE_URL:http://127.0.0.1:8010}
-  # 允许进入人工客服工作台的角色
+  # 允许进入人工客服工作台的角色（仅人工客服角色与超级管理员，其他角色一律不可接待）
   agent-roles:
     - ROLE_HUMAN_AGENT
-    - ROLE_ADMIN
-    - ROLE_CUSTOMER_SERVICE
-    - ROLE_MANAGER

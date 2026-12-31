@@ -60,6 +60,10 @@
                     <span class="dot">·</span>
                     <span>{{ t.chunkCount }} 个切块</span>
                   </div>
+                  <div class="type-level-tag">
+                    <el-tag size="small" :type="levelTagType(t.level)" effect="light">{{ t.level }} {{ levelLabel(t.level) }}</el-tag>
+                    <span class="type-level-tip">资料等级（类型下文档继承）</span>
+                  </div>
                 </div>
                 <div class="type-ops" @click.stop>
                   <el-button link type="primary" size="small" @click="openTypeDialog(t)">编辑</el-button>
@@ -106,7 +110,7 @@
                   <el-tag effect="dark" type="primary">{{ activeType.name }}</el-tag>
                   <span class="banner-desc">{{ activeType.description || '暂无描述' }}</span>
                 </div>
-                <span class="banner-tip">添加流程：① 文档提取 / 切块并预览 → ② 确认切块无误后设置等级、备注并入库</span>
+                <span class="banner-tip">添加流程：① 文档提取 / 切块并预览 → ② 确认切块无误后填写备注并入库（资料等级继承所属类型：{{ activeType.level }} {{ levelLabel(activeType.level) }}）</span>
               </div>
 
               <el-empty
@@ -154,7 +158,7 @@
                 <el-table-column label="入库时间" width="150">
                   <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
                 </el-table-column>
-                <el-table-column label="操作" width="170" fixed="right">
+                <el-table-column label="操作" width="150" fixed="right">
                   <template #default="{ row }">
                     <el-button link type="primary" size="small" @click="openArchiveChunks(row.archiveId, row.title)">查看切块</el-button>
                     <el-popconfirm
@@ -186,10 +190,18 @@
           <el-form-item label="类型描述">
             <el-input v-model="typeForm.description" type="textarea" :rows="3" maxlength="200" show-word-limit placeholder="说明该类型下适合放什么内容（可选）" />
           </el-form-item>
+          <el-form-item label="资料等级" required>
+            <el-radio-group v-model="typeForm.level">
+              <el-radio-button v-for="l in levels" :key="l.code" :value="l.code">{{ l.code }} {{ l.label }}</el-radio-button>
+            </el-radio-group>
+            <div class="field-tip">
+              等级从高到低：L1 绝密 → L2 机密 → L3 内部 → L4 公开。该类型下的全部文档继承此等级；修改等级后，其下所有文档切块立即按新等级参与检索与访问控制（不重新向量化）。各角色能访问哪些等级，在「角色管理 → 可访问文档等级」中勾选。
+            </div>
+          </el-form-item>
         </el-form>
         <template #footer>
           <el-button @click="typeDialogVisible = false">取消</el-button>
-          <el-button type="primary" :loading="typeSubmitting" :disabled="!typeForm.name.trim()" @click="submitType">
+          <el-button type="primary" :loading="typeSubmitting" :disabled="!typeForm.name.trim() || !typeForm.level" @click="submitType">
             {{ typeForm.id ? '保存' : '创建' }}
           </el-button>
         </template>
@@ -409,12 +421,14 @@
               </div>
             </el-form-item>
 
-            <el-form-item label="资料等级" required>
-              <el-radio-group v-model="addForm.level">
-                <el-radio-button v-for="l in levels" :key="l.code" :value="l.code">{{ l.code }} {{ l.label }}</el-radio-button>
-              </el-radio-group>
-              <div class="field-tip">
-                等级从高到低为 L1 绝密 → L2 机密 → L3 内部 → L4 公开，创建时默认 {{ defaultLevel }}；密级会随每个切块写入元信息，检索时按「可访问密级」过滤
+            <el-form-item label="资料等级（继承所属知识类型）">
+              <div class="level-inherit">
+                <el-tag size="small" :type="levelTagType(activeType?.level)" effect="light">
+                  {{ activeType?.level }} {{ levelLabel(activeType?.level) }}
+                </el-tag>
+                <span class="field-tip">
+                  等级由知识类型统一设置，该类型下所有文档都继承此等级；如需调整，请在左侧「知识类型 → 编辑」中修改类型等级。
+                </span>
               </div>
             </el-form-item>
 
@@ -432,7 +446,7 @@
 
           <div class="dialog-tip">
             <el-icon><InfoFilled /></el-icon>
-            <span>确认后，以上 {{ preview.chunks.length }} 个切块将逐块向量化并写入「{{ activeType?.name || '-' }}」<strong>（{{ addForm.level }} {{ levelLabel(addForm.level) }}）</strong>；每个切块携带类型、等级、备注等业务元信息，以及来源文件、块序号与偏移、切片策略、向量模型与维度、入库时间等溯源字段。</span>
+            <span>确认后，以上 {{ preview.chunks.length }} 个切块将逐块向量化并写入「{{ activeType?.name || '-' }}」<strong>（{{ activeType?.level || 'L4' }} {{ levelLabel(activeType?.level || 'L4') }}）</strong>；每个切块携带类型、等级、备注等业务元信息，以及来源文件、块序号与偏移、切片策略、向量模型与维度、入库时间等溯源字段。</span>
           </div>
         </div>
 
@@ -505,7 +519,7 @@
       <el-drawer v-model="searchDrawerVisible" title="检索测试" size="660px">
         <div class="drawer-body">
           <el-alert type="info" :closable="false" show-icon class="search-alert">
-            输入问题后会向量化检索知识库：先按 COSINE 取候选，再经 bge-m3 rerank 精排；可限定只检索当前类型。得分低于阈值的片段会被过滤掉。
+            输入问题后会向量化检索知识库：先按 COSINE 取候选，再经重排模型（bge-reranker-v2-m3）精排；可限定只检索当前类型。得分低于阈值的片段会被过滤掉。
           </el-alert>
           <el-input
             v-model="searchForm.question"
@@ -634,14 +648,13 @@ const router = useRouter()
 const menuStore = useMenuStore()
 const isAdmin = computed(() => menuStore.hasRole('ROLE_ADMIN') || menuStore.hasRole('ROLE_MANAGER'))
 
-// ===== 资料密级（L1 最高 → L4 公开，默认 L4）=====
+// ===== 资料等级（设置在各知识类型上，类型下文档继承；L1 最高 → L4 公开，默认 L4）=====
 const levels = ref([
   { code: 'L1', label: '绝密', rank: 1 },
   { code: 'L2', label: '机密', rank: 2 },
   { code: 'L3', label: '内部', rank: 3 },
   { code: 'L4', label: '公开', rank: 4 }
 ])
-const defaultLevel = ref('L4')
 
 // ===== 类型与文档 =====
 const types = ref([])
@@ -670,7 +683,6 @@ const expandedChunks = ref(new Set())
 const addForm = reactive({
   source: 'file',
   mode: 'chunk',
-  level: 'L4',
   strategy: 'recursive_symbol',
   chunkSize: 500,
   chunkOverlap: 50,
@@ -699,7 +711,7 @@ watch(
 // ===== 类型弹窗 =====
 const typeDialogVisible = ref(false)
 const typeSubmitting = ref(false)
-const typeForm = reactive({ id: '', name: '', description: '' })
+const typeForm = reactive({ id: '', name: '', description: '', level: 'L4' })
 
 // ===== 切块明细抽屉 =====
 const chunksDrawerVisible = ref(false)
@@ -847,9 +859,14 @@ function selectType(id) {
 // ===== 类型 CRUD =====
 function openTypeDialog(t) {
   if (t) {
-    Object.assign(typeForm, { id: t.id, name: t.name, description: t.description || '' })
+    Object.assign(typeForm, {
+      id: t.id,
+      name: t.name,
+      description: t.description || '',
+      level: t.level || 'L4'
+    })
   } else {
-    Object.assign(typeForm, { id: '', name: '', description: '' })
+    Object.assign(typeForm, { id: '', name: '', description: '', level: 'L4' })
   }
   typeDialogVisible.value = true
 }
@@ -860,19 +877,33 @@ async function submitType() {
     ElMessage.warning('请填写类型名称')
     return
   }
+  if (!typeForm.level) {
+    ElMessage.warning('请选择资料等级（L1–L4）')
+    return
+  }
+  const levelHint = `（资料等级 ${typeForm.level} ${levelLabel(typeForm.level)}）`
   typeSubmitting.value = true
   try {
     if (typeForm.id) {
-      const res = await vectorStoreApi.updateType(typeForm.id, { name, description: typeForm.description })
+      const res = await vectorStoreApi.updateType(typeForm.id, {
+        name,
+        description: typeForm.description,
+        level: typeForm.level
+      })
       const renamed = res.data?.renamedChunks || 0
-      ElMessage.success(renamed > 0 ? `类型已更新，同步刷新了 ${renamed} 个切块的类型名` : '类型已更新')
+      const updatedChunks = res.data?.updatedChunks || 0
+      const parts = []
+      if (renamed > 0) parts.push(`同步刷新了 ${renamed} 个切块的类型名`)
+      if (res.data?.levelChanged) parts.push(`${updatedChunks} 个切块已按新等级即时生效`)
+      ElMessage.success('类型已更新' + levelHint + (parts.length ? '，' + parts.join('，') : ''))
     } else {
-      const res = await vectorStoreApi.createType({ name, description: typeForm.description })
+      const res = await vectorStoreApi.createType({ name, description: typeForm.description, level: typeForm.level })
       activeTypeId.value = res.data?.id || activeTypeId.value
-      ElMessage.success(`已创建类型「${name}」`)
+      ElMessage.success(`已创建类型「${name}」${levelHint}，其下文档将继承该等级`)
     }
     typeDialogVisible.value = false
     await loadTypes()
+    await loadArchives()
   } catch (e) {
     // 拦截器已提示
   } finally {
@@ -922,7 +953,6 @@ function openAddDialog() {
   Object.assign(addForm, {
     source: 'file',
     mode: 'chunk',
-    level: defaultLevel.value || 'L4',
     strategy: 'recursive_symbol',
     chunkSize: docConfig.value.defaultChunkSize || 500,
     chunkOverlap: docConfig.value.defaultChunkOverlap || 50,
@@ -1196,10 +1226,6 @@ async function confirmIndex() {
     ElMessage.warning('请填写文档标题')
     return
   }
-  if (!addForm.level) {
-    ElMessage.warning('请选择资料等级（L1–L4，默认 L4）')
-    return
-  }
 
   submitting.value = true
   try {
@@ -1207,7 +1233,6 @@ async function confirmIndex() {
     const res = await vectorStoreApi.index({
       typeId: activeTypeId.value,
       title,
-      level: addForm.level,
       remark: addForm.remark,
       fileType: m.fileType,
       strategy: m.strategy,
@@ -1303,35 +1328,32 @@ async function runSearch() {
 
 onMounted(async () => {
   if (!isAdmin.value) return
-  try {
-    const res = await docToolApi.getConfig()
-    docConfig.value = res.data || {}
-    if (Array.isArray(docConfig.value.defaultSeparators) && docConfig.value.defaultSeparators.length) {
-      defaultSeparators.value = docConfig.value.defaultSeparators
-    }
-  } catch (e) {
-    // document-tool 未就绪时使用本地默认参数
-  }
-  try {
-    const res = await vectorStoreApi.getConfig()
-    if (Array.isArray(res.data?.levels) && res.data.levels.length) {
-      levels.value = res.data.levels
-    }
-    if (res.data?.defaultLevel) {
-      defaultLevel.value = res.data.defaultLevel
-      addForm.level = res.data.defaultLevel
-    }
-    if (res.data?.scoreThreshold != null) {
-      retrievalSettings.scoreThreshold = Number(res.data.scoreThreshold)
-      searchForm.scoreThreshold = retrievalSettings.scoreThreshold
-    }
-    if (res.data?.defaultScoreThreshold != null) {
-      retrievalSettings.defaultScoreThreshold = Number(res.data.defaultScoreThreshold)
-    }
-  } catch (e) {
-    // 配置拉取失败时使用本地默认等级 L1–L4
-  }
-  await loadRetrievalSettings()
+  // 首屏配置请求互不依赖，并行发起以缩短加载时间；任一失败使用本地默认值
+  await Promise.all([
+    docToolApi.getConfig().then((res) => {
+      docConfig.value = res.data || {}
+      if (Array.isArray(docConfig.value.defaultSeparators) && docConfig.value.defaultSeparators.length) {
+        defaultSeparators.value = docConfig.value.defaultSeparators
+      }
+    }).catch(() => {
+      // document-tool 未就绪时使用本地默认参数
+    }),
+    vectorStoreApi.getConfig().then((res) => {
+      if (Array.isArray(res.data?.levels) && res.data.levels.length) {
+        levels.value = res.data.levels
+      }
+      if (res.data?.scoreThreshold != null) {
+        retrievalSettings.scoreThreshold = Number(res.data.scoreThreshold)
+        searchForm.scoreThreshold = retrievalSettings.scoreThreshold
+      }
+      if (res.data?.defaultScoreThreshold != null) {
+        retrievalSettings.defaultScoreThreshold = Number(res.data.defaultScoreThreshold)
+      }
+    }).catch(() => {
+      // 配置拉取失败时使用本地默认等级 L1–L4
+    }),
+    loadRetrievalSettings()
+  ])
   try {
     await loadTypes()
   } catch (e) {
@@ -1462,6 +1484,31 @@ onMounted(async () => {
 .type-stats .dot {
   margin: 0 4px;
   color: #c0c4cc;
+}
+
+.type-level-tag {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.type-level-tip {
+  font-size: 11px;
+  color: var(--app-text-secondary);
+}
+
+.level-inherit {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.level-inherit .field-tip {
+  margin-top: 0;
+  flex: 1 1 240px;
 }
 
 .type-ops {

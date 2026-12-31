@@ -63,4 +63,11 @@ public record KnowledgeChunk(
                 index, start, end, length, content, vector, strategy, chunkSize, chunkOverlap,
                 model, dimension, createdAt);
     }
+
+    /** 基于旧记录重建并替换资料等级（改密级时使用），向量与其余字段保持不变 */
+    public KnowledgeChunk withLevel(String newLevel) {
+        return new KnowledgeChunk(chunkId, archiveId, title, typeId, category, newLevel, remark, fileType,
+                index, start, end, length, content, vector, strategy, chunkSize, chunkOverlap,
+                model, dimension, createdAt);
+    }
 }

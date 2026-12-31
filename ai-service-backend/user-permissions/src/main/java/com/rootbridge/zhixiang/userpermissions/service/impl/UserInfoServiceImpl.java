@@ -13,6 +13,7 @@ import com.rootbridge.zhixiang.userpermissions.mapper.SysUserMapper;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysUserRoleMapper;
 import com.rootbridge.zhixiang.userpermissions.service.PasswordCryptoService;
 import com.rootbridge.zhixiang.userpermissions.service.SessionManager;
+import com.rootbridge.zhixiang.userpermissions.service.SystemSettingService;
 import com.rootbridge.zhixiang.userpermissions.service.UserInfoService;
 import com.rootbridge.zhixiang.userpermissions.utils.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +25,10 @@ import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
 
 @Service
 public class UserInfoServiceImpl  implements UserInfoService {
@@ -41,9 +45,8 @@ public class UserInfoServiceImpl  implements UserInfoService {
     @Value("${default.depTid}")
     private Long  depTid;
 
-    /** 新注册用户默认角色：ROLE_USER(id=3) */
-    @Value("${default.role-id:3}")
-    private Long defaultRoleId;
+    @Autowired
+    private SystemSettingService systemSettingService;
 
     @Autowired
     private  BCryptPasswordEncoder passwordEncoder;
@@ -104,6 +107,12 @@ public class UserInfoServiceImpl  implements UserInfoService {
             sessionManager.deleteSession(userInformation.getId(), jti);
             return ReturnInformation.of(403, null, "账号已禁用");
         }
+
+        // 记录最近一次登录时间，供「个人中心」展示（只更新该字段，不触碰密码等其它列）
+        SysUser loginStamp = new SysUser();
+        loginStamp.setId(userInformation.getId());
+        loginStamp.setLastLoginTime(new Date());
+        sysUserMapper.updateByPrimaryKeySelective(loginStamp);
 
         LoginResponse resp = buildLoginResponse(accessToken, userInformation, defaultRole, roles);
 
@@ -206,11 +215,11 @@ public class UserInfoServiceImpl  implements UserInfoService {
         if (sysUserMapper.insert(newUser) != 1) {
             return ReturnInformation.of(500, null, "注册失败");
         }
-        // 新用户默认绑定 ROLE_USER，保证注册后登录可见菜单与数据
+        // 新用户绑定「系统设置 → 默认创建账户的角色」（未设置时回退配置 default.role-id=3 ROLE_USER）
         SysUserRole userRole = new SysUserRole();
         userRole.setId(IdUtil.getSnowflakeNextId());
         userRole.setUserId(newUser.getId());
-        userRole.setRoleId(defaultRoleId);
+        userRole.setRoleId(systemSettingService.getDefaultRoleId());
         userRole.setCreatedAt(now);
         sysUserRoleMapper.insertSelective(userRole);
         // 唯一键冲突抛出 DuplicateKeyException，由 @Transactional 回滚并由 GlobalExceptionHandler 返回 409
@@ -255,6 +264,92 @@ public class UserInfoServiceImpl  implements UserInfoService {
         sessionManager.revokeAll(userId);
         return ReturnInformation.of(200, null, "密码已修改，请重新登录");
     }
+
+    @Override
+    public ReturnInformation currentUser(Long userId) {
+        SysUser user = sysUserMapper.selectByPrimaryKey(userId);
+        if (user == null || !Byte.valueOf((byte) 0).equals(user.getIsDeleted())) {
+            return ReturnInformation.of(404, null, "用户不存在");
+        }
+        return ReturnInformation.of(200, profileView(user), "ok");
+    }
+
+    @Override
+    public ReturnInformation updateProfile(Long userId, Map<String, Object> body) {
+        if (body == null) {
+            return ReturnInformation.of(400, null, "请提交要修改的资料");
+        }
+        SysUser user = sysUserMapper.selectByPrimaryKey(userId);
+        if (user == null || !Byte.valueOf((byte) 0).equals(user.getIsDeleted())) {
+            return ReturnInformation.of(404, null, "用户不存在");
+        }
+        if (body.containsKey("nickname")) {
+            String nickname = body.get("nickname") == null ? "" : String.valueOf(body.get("nickname")).trim();
+            if (!StringUtils.hasText(nickname)) {
+                return ReturnInformation.of(400, null, "昵称不能为空");
+            }
+            if (nickname.length() > 30) {
+                return ReturnInformation.of(400, null, "昵称不能超过 30 个字符");
+            }
+            user.setNickname(nickname);
+        }
+        if (body.containsKey("realName")) {
+            String realName = body.get("realName") == null ? "" : String.valueOf(body.get("realName")).trim();
+            if (realName.length() > 30) {
+                return ReturnInformation.of(400, null, "真实姓名不能超过 30 个字符");
+            }
+            user.setRealName(blankToNull(realName));
+        }
+        if (body.containsKey("email")) {
+            String email = body.get("email") == null ? "" : String.valueOf(body.get("email")).trim();
+            if (StringUtils.hasText(email)) {
+                if (email.length() > 128 || !EMAIL_PATTERN.matcher(email).matches()) {
+                    return ReturnInformation.of(400, null, "邮箱格式不正确");
+                }
+                user.setEmail(email);
+            } else {
+                // 清空选填项：唯一索引允许多个 NULL，但不能写空串
+                user.setEmail(null);
+            }
+        }
+        if (body.containsKey("phone")) {
+            String phone = body.get("phone") == null ? "" : String.valueOf(body.get("phone")).trim();
+            if (StringUtils.hasText(phone)) {
+                if (!PHONE_PATTERN.matcher(phone).matches()) {
+                    return ReturnInformation.of(400, null, "手机号格式不正确");
+                }
+                user.setPhone(phone);
+            } else {
+                user.setPhone(null);
+            }
+        }
+        user.setUpdatedAt(new Date());
+        // 邮箱/手机号唯一索引冲突会抛 DuplicateKeyException，由全局异常处理返回 409
+        sysUserMapper.updateByPrimaryKey(user);
+        SysUser latest = sysUserMapper.selectByPrimaryKey(userId);
+        return ReturnInformation.of(200, profileView(latest == null ? user : latest), "资料已保存");
+    }
+
+    /** 个人资料视图：仅返回本人可查看的基础字段（不含密码），雪花 ID 以字符串返回避免前端精度丢失 */
+    private Map<String, Object> profileView(SysUser user) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", user.getId() == null ? null : String.valueOf(user.getId()));
+        data.put("username", user.getUsername());
+        data.put("nickname", user.getNickname());
+        data.put("realName", user.getRealName());
+        data.put("email", user.getEmail());
+        data.put("phone", user.getPhone());
+        data.put("avatar", user.getAvatar());
+        data.put("deptId", user.getDeptId() == null ? null : String.valueOf(user.getDeptId()));
+        data.put("status", user.getStatus());
+        data.put("createdAt", user.getCreatedAt());
+        data.put("lastLoginTime", user.getLastLoginTime());
+        return data;
+    }
+
+    private static final Pattern EMAIL_PATTERN =
+            Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^[0-9+\\-]{5,20}$");
 
     private String blankToNull(String value) {
         if (!StringUtils.hasText(value)) {

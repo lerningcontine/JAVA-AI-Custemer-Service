@@ -6,6 +6,8 @@ import com.rootbridge.zhixiang.aiservioce.config.VllmProperties;
 import com.rootbridge.zhixiang.aiservioce.vector.DataLevel;
 import com.rootbridge.zhixiang.aiservioce.vector.KnowledgeChunk;
 import com.rootbridge.zhixiang.aiservioce.vector.VectorStore;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -20,6 +22,8 @@ import java.util.function.Consumer;
  */
 @Service
 public class ChatService {
+
+    private static final Logger log = LoggerFactory.getLogger(ChatService.class);
 
     private static final int MAX_QUESTION_CHARS = 2000;
     private static final int MAX_HISTORY_CONTENT_CHARS = 1500;
@@ -63,6 +67,7 @@ public class ChatService {
                            List<Map<String, String>> messages,
                            int contextChars,
                            boolean ragEnabled,
+                           boolean ragDegraded,
                            DataLevel clearance,
                            int topK) {}
 
@@ -79,6 +84,19 @@ public class ChatService {
      */
     public Prepared prepare(String question, List<Map<String, Object>> history, String typeId, String category,
                             DataLevel clearance, Integer topK, Boolean useRag) {
+        return prepare(question, history, typeId, category, clearance, DataLevel.accessibleLevels(clearance),
+                topK, useRag);
+    }
+
+    /**
+     * 带等级集合重载：allowedLevels 为当前角色可访问的资料等级集合
+     * （如仅 L3、L4，来自角色管理 → 可访问文档等级）；资料等级设置在各知识类型上，其下文档继承类型等级。
+     * clearance 仅作兼容展示/兜底（allowedLevels 为 null 且 clearance 非空时按 clearance 展开）。
+     */
+    public Prepared prepare(String question, List<Map<String, Object>> history, String typeId, String category,
+                            DataLevel clearance, List<DataLevel> allowedLevels, Integer topK, Boolean useRag) {
+        List<DataLevel> effectiveLevels = allowedLevels != null ? allowedLevels
+                : DataLevel.accessibleLevels(clearance);
         String q = question == null ? "" : question.trim();
         if (q.isEmpty()) {
             throw new IllegalArgumentException("请输入您的问题");
@@ -89,9 +107,17 @@ public class ChatService {
         boolean ragEnabled = useRag == null || useRag;
         int k = topK == null ? rag.getTopK() : Math.max(1, Math.min(10, topK));
 
-        List<VectorStore.Hit> hits = ragEnabled
-                ? retrieval.search(q, typeId, category, clearance, k, true)
-                : List.of();
+        // 向量服务（8001）不可用时不中断整轮对话：降级为「不检索知识库」继续回答，并提示用户
+        List<VectorStore.Hit> hits = List.of();
+        boolean ragDegraded = false;
+        if (ragEnabled) {
+            try {
+                hits = retrieval.searchByLevels(q, typeId, category, effectiveLevels, k, true, null);
+            } catch (RuntimeException e) {
+                ragDegraded = true;
+                log.warn("知识库检索失败，本次对话降级为无知识库回答：{}", e.getMessage());
+            }
+        }
 
         List<Map<String, Object>> references = new ArrayList<>();
         StringBuilder context = new StringBuilder();
@@ -130,17 +156,20 @@ public class ChatService {
             references.add(ref);
         }
 
-        String system = SYSTEM_PROMPT + "\n" + contextSection(ragEnabled, context.toString());
+        String system = SYSTEM_PROMPT + "\n" + contextSection(ragEnabled, ragDegraded, context.toString());
         int historyBudget = Math.max(0, MAX_PROMPT_CHARS - system.length() - q.length());
         List<Map<String, String>> messages = new ArrayList<>();
         messages.add(Map.of("role", "system", "content", system));
         messages.addAll(normalizeHistory(history, historyBudget));
         messages.add(Map.of("role", "user", "content", q));
 
-        return new Prepared(q, references, messages, contextChars, ragEnabled, clearance, k);
+        return new Prepared(q, references, messages, contextChars, ragEnabled, ragDegraded, clearance, k);
     }
 
-    private static String contextSection(boolean ragEnabled, String context) {
+    private static String contextSection(boolean ragEnabled, boolean ragDegraded, String context) {
+        if (ragDegraded) {
+            return "【参考资料】\n（知识库检索服务暂时不可用，本次未能检索公司资料；请礼貌告知用户知识库暂不可用、当前回答未引用内部资料，仅基于通用知识简要回答，并建议稍后重试）";
+        }
         if (!ragEnabled) {
             return "【参考资料】\n（本次未启用知识库检索，请基于通用知识礼貌回答，并提醒用户可开启“知识库检索”获取公司资料）";
         }
@@ -212,6 +241,7 @@ public class ChatService {
         data.put("finishReason", result.finishReason());
         data.put("latencyMs", result.elapsedMs());
         data.put("ragEnabled", prepared.ragEnabled());
+        data.put("ragDegraded", prepared.ragDegraded());
         data.put("retrieved", prepared.references().size());
         data.put("contextChars", prepared.contextChars());
         data.put("clearance", prepared.clearance() == null ? null : prepared.clearance().name());
@@ -229,6 +259,7 @@ public class ChatService {
     public Map<String, Object> meta(Prepared prepared) {
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("ragEnabled", prepared.ragEnabled());
+        meta.put("ragDegraded", prepared.ragDegraded());
         meta.put("retrieved", prepared.references().size());
         meta.put("contextChars", prepared.contextChars());
         meta.put("clearance", prepared.clearance() == null ? null : prepared.clearance().name());

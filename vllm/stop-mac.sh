@@ -20,6 +20,8 @@ stop_by_pid() {
   return 1
 }
 
+# 先停 embed 守护进程（否则杀掉子进程后 3 秒会被守护循环重新拉起），再按 pid / 端口停服务
+stop_by_pid supervisor "$LOG_DIR/embed-supervisor.pid" || true
 # 先按 pid 文件停；若服务由受管后台任务启动（pid 文件缺失/失效），再按端口兜底
 stop_by_pid embed "$LOG_DIR/embed.pid" || {
   pids="$(lsof -nP -iTCP:8001 -sTCP:LISTEN -t 2>/dev/null || true)"

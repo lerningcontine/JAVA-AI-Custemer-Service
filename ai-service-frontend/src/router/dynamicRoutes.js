@@ -5,7 +5,9 @@ export const COMPONENT_MAP = {
   'human-service/index': () => import('@/views/human-service/index.vue'),
   'sessions/index': () => import('@/views/sessions/index.vue'),
   'user-manage/index': () => import('@/views/user-manage/index.vue'),
+  'role-manage/index': () => import('@/views/role-manage/index.vue'),
   'profile/index': () => import('@/views/profile/index.vue'),
+  'system-settings/index': () => import('@/views/system-settings/index.vue'),
   'internal-tools/doc-chunker/index': () => import('@/views/internal-tools/doc-chunker/index.vue'),
   'internal-tools/rag-knowledge/index': () => import('@/views/internal-tools/rag-knowledge/index.vue')
 }
@@ -13,11 +15,15 @@ export const COMPONENT_MAP = {
 /** 系统内所有已知业务页面的路径（用于区分「页面不存在」与「当前角色无权限」） */
 export const KNOWN_PAGE_PATHS = Object.keys(COMPONENT_MAP).map((key) => '/' + key.replace(/\/index$/, ''))
 
+/** 已由静态路由直接注册的内置页面：即使角色菜单里有对应项也不重复注册动态路由（菜单仍正常展示） */
+const BUILTIN_PAGE_COMPONENTS = new Set(['profile/index'])
+
 /** 把后端菜单树转换成挂在 Layout 下的 vue-router 子路由 */
 export function buildDynamicRoutes(menus) {
   const routes = []
   for (const group of menus || []) {
     for (const item of group.children || []) {
+      if (BUILTIN_PAGE_COMPONENTS.has(item.component)) continue
       const component = COMPONENT_MAP[item.component]
       if (!component || !item.path) continue
       routes.push({

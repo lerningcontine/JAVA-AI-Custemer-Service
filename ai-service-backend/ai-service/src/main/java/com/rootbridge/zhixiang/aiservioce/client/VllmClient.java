@@ -10,6 +10,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StreamUtils;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -295,21 +296,31 @@ public class VllmClient {
         return Arrays.asList(vectors);
     }
 
-    /** 重排：返回与 documents 顺序一致的 relevance_score */
+    /** 重排单次请求最多携带的候选文档数：避免一次把 50 篇候选全部送进编码器导致 Metal OOM */
+    private static final int RERANK_BATCH_SIZE = 16;
+
+    /** 重排：返回与 documents 顺序一致的 relevance_score（内部按批请求，结果顺序不变） */
     public List<Double> rerank(String query, List<String> documents) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("model", properties.getEmbed().getModel());
-        body.put("query", query);
-        body.put("documents", documents);
-        JsonNode data = post("/v1/rerank", body, embedClient).path("results");
-        if (!data.isArray()) {
-            throw new VllmException("vLLM 重排接口返回格式异常：缺少 results 数组");
+        if (documents == null || documents.isEmpty()) {
+            return List.of();
         }
         double[] scores = new double[documents.size()];
-        for (JsonNode item : data) {
-            int index = item.path("index").asInt(-1);
-            if (index >= 0 && index < scores.length) {
-                scores[index] = item.path("relevance_score").asDouble(0.0);
+        for (int from = 0; from < documents.size(); from += RERANK_BATCH_SIZE) {
+            int to = Math.min(from + RERANK_BATCH_SIZE, documents.size());
+            List<String> part = documents.subList(from, to);
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("model", properties.getEmbed().getRerankModel());
+            body.put("query", query);
+            body.put("documents", part);
+            JsonNode data = post("/v1/rerank", body, embedClient).path("results");
+            if (!data.isArray()) {
+                throw new VllmException("vLLM 重排接口返回格式异常：缺少 results 数组");
+            }
+            for (JsonNode item : data) {
+                int index = item.path("index").asInt(-1);
+                if (index >= 0 && index < part.size()) {
+                    scores[from + index] = item.path("relevance_score").asDouble(0.0);
+                }
             }
         }
         List<Double> result = new ArrayList<>(scores.length);
@@ -344,25 +355,34 @@ public class VllmClient {
         return scores;
     }
 
-    private static JsonNode post(String uri, Map<String, Object> body, RestClient client) {
-        return client.post()
-                .uri(uri)
-                .body(body)
-                .retrieve()
-                .onStatus(status -> status.isError(), (request, response) -> {
-                    String detail;
-                    try {
-                        detail = StreamUtils.copyToString(response.getBody(), StandardCharsets.UTF_8);
-                    } catch (IOException e) {
-                        detail = "";
-                    }
-                    if (detail.length() > 500) {
-                        detail = detail.substring(0, 500);
-                    }
-                    throw new VllmException("vLLM 请求失败 HTTP " + response.getStatusCode().value()
-                            + (detail == null || detail.isBlank() ? "" : "：" + detail));
-                })
-                .body(JsonNode.class);
+    private JsonNode post(String uri, Map<String, Object> body, RestClient client) {
+        try {
+            return client.post()
+                    .uri(uri)
+                    .body(body)
+                    .retrieve()
+                    .onStatus(status -> status.isError(), (request, response) -> {
+                        String detail;
+                        try {
+                            detail = StreamUtils.copyToString(response.getBody(), StandardCharsets.UTF_8);
+                        } catch (IOException e) {
+                            detail = "";
+                        }
+                        if (detail.length() > 500) {
+                            detail = detail.substring(0, 500);
+                        }
+                        throw new VllmException("向量/重排服务请求失败 HTTP " + response.getStatusCode().value()
+                                + (detail == null || detail.isBlank() ? "" : "：" + detail));
+                    })
+                    .body(JsonNode.class);
+        } catch (VllmException e) {
+            throw e;
+        } catch (RestClientException e) {
+            boolean embedCall = client == embedClient;
+            String baseUrl = embedCall ? properties.getEmbed().getBaseUrl() : properties.getChat().getBaseUrl();
+            String kind = embedCall ? "向量服务" : "对话模型";
+            throw new VllmException(kind + "连接失败（" + baseUrl + "）：" + rootMessage(e));
+        }
     }
 
     private static String textOrNull(JsonNode node) {

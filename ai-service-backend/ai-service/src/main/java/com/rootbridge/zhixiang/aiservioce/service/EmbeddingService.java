@@ -19,12 +19,14 @@ public class EmbeddingService {
     private final RagProperties rag;
     private final int expectedDimension;
     private final String model;
+    private final boolean tokenizeSupported;
 
     public EmbeddingService(VllmClient client, VllmProperties properties, RagProperties rag) {
         this.client = client;
         this.rag = rag;
         this.expectedDimension = properties.getEmbed().getExpectedDimension();
         this.model = properties.getEmbed().getModel();
+        this.tokenizeSupported = properties.getEmbed().isTokenizeSupported();
         if (expectedDimension != 1024) {
             throw new IllegalStateException("bge-m3 固定输出 1024 维，当前 expected-dimension=" + expectedDimension);
         }
@@ -48,9 +50,11 @@ public class EmbeddingService {
             if (t == null || t.isBlank()) {
                 warnings.add("第 " + i + " 条为空，已用零向量占位");
             } else {
-                // 仅对超长风险文本做 /tokenize 预检，避免每个切块一次 HTTP 往返
+                // 仅对超长风险文本做长度预检，避免每个切块一次 HTTP 往返：
+                // 本地 vLLM 调 /tokenize 得精确 token 数；硅基流动等远端 OpenAI 兼容服务无该端点，
+                // 按字符数保守估算（中文约 1 字 1 token，英文会高估但只影响超长拦截）。
                 if (t.length() > rag.getMaxInputTokens()) {
-                    int tokens = client.tokenize(t);
+                    int tokens = countTokens(t);
                     if (tokens > rag.getMaxInputTokens()) {
                         throw new IllegalArgumentException("第 " + i + " 条 " + tokens + " tokens 超过 "
                                 + rag.getMaxInputTokens() + "，请先在切块页调小 chunkSize 再上传");
@@ -67,7 +71,7 @@ public class EmbeddingService {
             int to = Math.min(from + size, validTexts.size());
             List<float[]> part = client.embed(validTexts.subList(from, to));
             if (part.size() != to - from) {
-                throw new IllegalStateException("8001 返回条数不符：期望 " + (to - from) + "，实际 " + part.size());
+                throw new IllegalStateException("向量服务返回条数不符：期望 " + (to - from) + "，实际 " + part.size());
             }
             for (int k = from; k < to; k++) {
                 float[] v = part.get(k - from);
@@ -84,6 +88,24 @@ public class EmbeddingService {
         }
         return new EmbedResult(model, expectedDimension, out.length,
                 System.currentTimeMillis() - begin, List.of(out), warnings);
+    }
+
+    /**
+     * 超长预检的 token 计数：本地 vLLM 用 /tokenize 精确计数；
+     * 远端（如硅基流动）不支持 /tokenize 时按字符数保守估算，调用失败也自动降级为估算。
+     */
+    private int countTokens(String text) {
+        if (tokenizeSupported) {
+            try {
+                int tokens = client.tokenize(text);
+                if (tokens >= 0) {
+                    return tokens;
+                }
+            } catch (RuntimeException e) {
+                // 端点不可用时降级为字符估算，不阻断入库
+            }
+        }
+        return text.length();
     }
 
     /** L2 归一化：归一化后 COSINE 相似度等价于点积 */

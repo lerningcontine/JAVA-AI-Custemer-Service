@@ -1,5 +1,6 @@
 package com.rootbridge.zhixiang.aiservioce.vector;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,6 +19,34 @@ public interface VectorStore {
      * 过滤条件应向 Milvus 的 scalar filter 下推。
      */
     List<Hit> search(float[] queryVector, int limit, String typeId, String category, DataLevel clearance);
+
+    /**
+     * 按角色可访问等级集合检索：仅返回 level 在 allowedLevels 中的切块（如角色只勾选 ["L3","L4"]，
+     * 则只命中 L3、L4 资料，不会命中 L1/L2）。allowedLevels 为 null 表示不按等级过滤；
+     * 为空列表表示没有任何可访问等级（直接返回空）。Milvus 等后端应把 level in [...] 下推到 scalar filter。
+     */
+    default List<Hit> searchByLevels(float[] queryVector, int limit, String typeId, String category,
+                                     List<DataLevel> allowedLevels) {
+        if (allowedLevels != null && allowedLevels.isEmpty()) {
+            return new ArrayList<>();
+        }
+        if (allowedLevels == null) {
+            return search(queryVector, limit, typeId, category, (DataLevel) null);
+        }
+        DataLevel clearance = DataLevel.highest(allowedLevels);
+        if (clearance == null) {
+            return new ArrayList<>();
+        }
+        List<Hit> hits = search(queryVector, limit, typeId, category, clearance);
+        Set<DataLevel> allowed = new HashSet<>(allowedLevels);
+        List<Hit> filtered = new ArrayList<>(hits.size());
+        for (Hit h : hits) {
+            if (h.chunk() != null && allowed.contains(DataLevel.fromStored(h.chunk().level()))) {
+                filtered.add(h);
+            }
+        }
+        return filtered;
+    }
 
     /** 兼容旧调用：不过滤密级 */
     default List<Hit> search(float[] queryVector, int limit, String typeId, String category) {
@@ -55,6 +84,30 @@ public interface VectorStore {
 
     /** 删除某篇文档（archive）下的全部切块，返回删除条数 */
     int deleteByArchiveId(String archiveId);
+
+    /**
+     * 修改某个知识类型下全部切块的资料等级（仅改 level 元数据，不重新向量化），
+     * 返回该类型当前的切块总数（不存在返回 0）。知识类型改等级时调用，文档继承类型等级。
+     */
+    default int updateLevelByTypeId(String typeId, DataLevel level) {
+        if (typeId == null || typeId.isBlank() || level == null) {
+            return 0;
+        }
+        List<KnowledgeChunk> chunks = list(null, typeId, null);
+        if (chunks.isEmpty()) {
+            return 0;
+        }
+        List<KnowledgeChunk> changed = new ArrayList<>();
+        for (KnowledgeChunk c : chunks) {
+            if (!level.name().equals(DataLevel.fromStored(c.level()).name())) {
+                changed.add(c.withLevel(level.name()));
+            }
+        }
+        if (!changed.isEmpty()) {
+            upsert(changed);
+        }
+        return chunks.size();
+    }
 
     /** 删除某个知识类型下的全部切块，返回删除条数 */
     int deleteByTypeId(String typeId);

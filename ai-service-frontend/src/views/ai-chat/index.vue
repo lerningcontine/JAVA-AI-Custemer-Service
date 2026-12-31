@@ -63,7 +63,8 @@
           />
 
           <!-- 消息列表 -->
-          <div class="message-list" ref="messageListRef">
+          <div class="message-wrap">
+            <div class="message-list" ref="messageListRef" :class="{ 'is-empty': messages.length === 0 && !showHumanInline && !detailLoading }" @scroll.passive="onMessageScroll">
             <div v-if="detailLoading" class="detail-loading">
               <el-icon class="is-loading"><Loading /></el-icon>
               正在加载会话记录…
@@ -163,6 +164,20 @@
                 </div>
               </template>
             </template>
+            </div>
+
+            <transition name="scroll-btn">
+              <el-button
+                v-if="!stickBottom"
+                class="scroll-bottom-btn"
+                size="small"
+                round
+                type="primary"
+                plain
+                :icon="ArrowDown"
+                @click="jumpToBottom"
+              >{{ hasNewBelow ? '有新消息，回到底部' : '回到底部' }}</el-button>
+            </transition>
           </div>
 
           <!-- 输入区：人工客服接入后在当前会话内直接对话（不再弹小窗），AI 暂停；结束人工服务后自动恢复 AI -->
@@ -183,8 +198,10 @@
                 type="textarea"
                 :rows="3"
                 resize="none"
-                placeholder="请输入要发送给人工客服的消息，按 Ctrl + Enter 发送"
+                placeholder="请输入要发送给人工客服的消息，Enter 发送，Shift + Enter 换行"
                 @keydown="onHumanKeydown"
+                @compositionstart="humanEnter.onCompositionStart"
+                @compositionend="humanEnter.onCompositionEnd"
               />
               <div class="input-footer">
                 <div class="input-options">
@@ -221,8 +238,10 @@
                 type="textarea"
                 :rows="3"
                 resize="none"
-                placeholder="请输入您的问题，按 Ctrl + Enter 发送"
+                placeholder="请输入您的问题，Enter 发送，Shift + Enter 换行"
                 @keydown="handleKeydown"
+                @compositionstart="chatEnter.onCompositionStart"
+                @compositionend="chatEnter.onCompositionEnd"
               />
               <div class="input-footer">
                 <div class="input-options">
@@ -356,6 +375,7 @@ import { getToken, getUser, clearAuth } from '@/utils/auth'
 import { aiApi } from '@/api/ai'
 import { humanApi } from '@/api/human'
 import { createHumanWsClient } from '@/utils/humanWs'
+import { createEnterSender } from '@/utils/keyboard'
 import router from '@/router'
 
 const STORE_PREFIX = 'ai-cs-chat-v1:'
@@ -493,12 +513,66 @@ function formatTime(ts) {
   return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${hm}`
 }
 
-function scrollToBottom() {
+// ===== 消息列表自动滚动：始终贴底，用户上翻查看历史时不打扰 =====
+const stickBottom = ref(true)
+const hasNewBelow = ref(false)
+const STICK_THRESHOLD = 80
+
+function isNearBottom(el) {
+  return el.scrollHeight - el.scrollTop - el.clientHeight <= STICK_THRESHOLD
+}
+
+function onMessageScroll() {
+  const el = messageListRef.value
+  if (!el) return
+  const near = isNearBottom(el)
+  stickBottom.value = near
+  if (near) hasNewBelow.value = false
+}
+
+/**
+ * 滚动到最新消息。
+ * @param {boolean} force true=强制回到底部并恢复贴底（发送消息、切换会话、加载完成时）；
+ *                        false=仅当用户本来就在底部附近时才跟随（流式输出、新消息到达时）
+ */
+function scrollToBottom(force = false) {
+  if (force) {
+    stickBottom.value = true
+    hasNewBelow.value = false
+  }
   nextTick(() => {
-    if (messageListRef.value) {
-      messageListRef.value.scrollTop = messageListRef.value.scrollHeight
+    const el = messageListRef.value
+    if (!el) return
+    if (!force && !stickBottom.value) {
+      if (el.scrollHeight - el.scrollTop - el.clientHeight > STICK_THRESHOLD) {
+        hasNewBelow.value = true
+      }
+      return
     }
+    // 空会话（引导页）不需要滚动
+    if (messages.value.length === 0 && !showHumanInline.value) {
+      el.scrollTop = 0
+      return
+    }
+    el.scrollTop = el.scrollHeight
+    // 回答渲染（代码块、引用展开等）可能异步撑高内容，下一帧再校正一次
+    requestAnimationFrame(() => {
+      const cur = messageListRef.value
+      if (cur && stickBottom.value) cur.scrollTop = cur.scrollHeight
+    })
   })
+}
+
+function jumpToBottom() {
+  const el = messageListRef.value
+  stickBottom.value = true
+  hasNewBelow.value = false
+  if (el) {
+    el.scrollTop = el.scrollHeight
+    requestAnimationFrame(() => {
+      if (messageListRef.value) messageListRef.value.scrollTop = messageListRef.value.scrollHeight
+    })
+  }
 }
 
 function saveStore() {
@@ -642,7 +716,7 @@ async function syncSessions() {
   if (isPersistedId(cur.id) && !cur.loaded) {
     await loadSessionMessages(cur.id)
   }
-  scrollToBottom()
+  scrollToBottom(true)
 }
 
 /** 加载某个服务端会话的最近消息 */
@@ -667,7 +741,7 @@ async function loadSessionMessages(id) {
     s.updatedAt = d.updatedAt || s.updatedAt
     s.time = formatTime(s.updatedAt)
     saveStore()
-    if (currentSession.value === id) scrollToBottom()
+    if (currentSession.value === id) scrollToBottom(true)
   } catch (e) {
     // 会话可能已在其他端被删除：从列表移除
     if (String(e?.message || '').includes('不存在')) {
@@ -692,7 +766,7 @@ function removeSessionLocal(id) {
       const next = sessions.value[0]
       currentSession.value = next.id
       if (isPersistedId(next.id) && !next.loaded) loadSessionMessages(next.id)
-      scrollToBottom()
+      scrollToBottom(true)
     } else {
       createLocalSession(true)
     }
@@ -1005,7 +1079,7 @@ async function restoreHumanSession() {
     } else {
       ws.connect()
     }
-    scrollToBottom()
+    scrollToBottom(true)
   } catch (e) {
     // 当前没有进行中的人工会话，或人工客服服务暂不可用
   }
@@ -1040,11 +1114,15 @@ function sendHumanMessage() {
   }
   if (ws.send({ type: 'message', content: text, sessionId: human.sessionId })) {
     human.input = ''
+    scrollToBottom(true)
   }
 }
 
+const humanEnter = createEnterSender()
+const chatEnter = createEnterSender()
+
 function onHumanKeydown(e) {
-  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+  if (humanEnter.shouldSend(e)) {
     e.preventDefault()
     sendHumanMessage()
   }
@@ -1197,7 +1275,7 @@ async function ask(question, { pushUser = true } = {}) {
   session.time = formatTime(now)
   session.updatedAt = now
   saveStore()
-  scrollToBottom()
+  scrollToBottom(true)
   thinking.value = true
 
   // 服务端会话：带 conversationId，由后端持久化并优先用服务端历史；本地临时会话首问由后端新建会话
@@ -1285,7 +1363,7 @@ function retryMessage(msg) {
 }
 
 function handleKeydown(e) {
-  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+  if (chatEnter.shouldSend(e)) {
     e.preventDefault()
     sendMessage()
   }
@@ -1337,7 +1415,7 @@ function switchSession(id) {
   if (s && isPersistedId(s.id) && !s.loaded) {
     loadSessionMessages(s.id)
   }
-  scrollToBottom()
+  scrollToBottom(true)
 }
 
 async function deleteSession(id) {
@@ -1384,7 +1462,7 @@ async function clearChat() {
 
 onMounted(() => {
   loadStore()
-  scrollToBottom()
+  scrollToBottom(true)
   loadChatInfo()
   syncSessions()
   restoreHumanSession()
@@ -1400,6 +1478,12 @@ onBeforeUnmount(() => {
 .chat-row { height: 100%; }
 .side-col, .chat-col { height: 100%; }
 .session-panel, .chat-panel { height: 100%; display: flex; flex-direction: column; }
+/* 让卡片正文成为受限高度的纵向 flex 容器，消息列表才能真正内部滚动 */
+.chat-panel :deep(.el-card__body) { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.message-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.scroll-bottom-btn { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 5; box-shadow: 0 2px 10px rgba(64, 158, 255, 0.28); }
+.scroll-btn-enter-active, .scroll-btn-leave-active { transition: opacity 0.18s ease, transform 0.18s ease; }
+.scroll-btn-enter-from, .scroll-btn-leave-to { opacity: 0; transform: translate(-50%, 6px); }
 .panel-header { display: flex; align-items: center; justify-content: space-between; }
 
 .session-scroll { max-height: calc(100vh - 200px); overflow-y: auto; margin: -10px -6px; }
@@ -1417,9 +1501,10 @@ onBeforeUnmount(() => {
 .chat-title { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .chat-title .el-icon { color: #409eff; font-size: 18px; }
 .offline-alert { margin: 10px 16px 0; }
-.message-list { flex: 1; overflow-y: auto; padding: 16px; background: #fafbfc; }
+.message-list { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; background: #fafbfc; }
+.message-list.is-empty { display: flex; flex-direction: column; justify-content: center; overflow-y: hidden; }
 .detail-loading { display: flex; align-items: center; justify-content: center; gap: 8px; color: #909399; font-size: 13px; padding: 40px 0; }
-.empty-chat { text-align: center; padding: 50px 20px; color: #909399; }
+.empty-chat { text-align: center; padding: 24px 20px; color: #909399; }
 .empty-icon { font-size: 56px; color: #409eff; opacity: 0.6; }
 .empty-chat h3 { color: var(--app-text); margin: 16px 0 6px; }
 .empty-chat p { margin: 0 0 24px; }

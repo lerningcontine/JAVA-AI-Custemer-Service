@@ -4,6 +4,8 @@ package com.rootbridge.zhixiang.userpermissions.service;
 import com.rootbridge.zhixiang.userpermissions.entity.ReturnInformation;
 import com.rootbridge.zhixiang.userpermissions.entity.SysUser;
 
+import java.util.Map;
+
 public interface UserInfoService  {
 
     ReturnInformation Login(String username, String password, boolean encrypted);
@@ -16,5 +18,11 @@ public interface UserInfoService  {
     ReturnInformation switchRole(Long userId, String oldJti, Long roleId);
 
     ReturnInformation changePassword(Long userId, String oldPassword, String newPassword, boolean encrypted);
+
+    /** 当前登录用户的个人资料（不返回密码等敏感字段） */
+    ReturnInformation currentUser(Long userId);
+
+    /** 修改当前登录用户的基础资料：昵称、真实姓名、邮箱、手机号 */
+    ReturnInformation updateProfile(Long userId, Map<String, Object> body);
 
 }

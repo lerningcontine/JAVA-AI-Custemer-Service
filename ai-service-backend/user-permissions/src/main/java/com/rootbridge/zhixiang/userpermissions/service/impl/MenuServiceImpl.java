@@ -9,6 +9,8 @@ import com.rootbridge.zhixiang.userpermissions.exception.AccessDeniedException;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysPermissionMapper;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysRoleMapper;
 import com.rootbridge.zhixiang.userpermissions.service.MenuService;
+import com.rootbridge.zhixiang.userpermissions.service.RoleManageService;
+import com.rootbridge.zhixiang.userpermissions.support.RoleExclusivePermissions;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -26,6 +28,9 @@ public class MenuServiceImpl implements MenuService {
 
     @Autowired
     private SysRoleMapper roleMapper;
+
+    @Autowired
+    private RoleManageService roleManageService;
 
     @Override
     public UserMenuVO getUserMenus(Long userId) {
@@ -45,8 +50,11 @@ public class MenuServiceImpl implements MenuService {
             // 兼容未携带角色的旧 token：合并该用户全部角色；超级管理员默认拥有全部权限
             roleCodes = roleMapper.selectRoleCodesByUserId(userId);
             perms = roleCodes.contains("ROLE_ADMIN")
-                    ? permissionMapper.selectAllActive()
+                    ? RoleExclusivePermissions.filterForAdmin(permissionMapper.selectAllActive())
                     : permissionMapper.selectByUserId(userId);
+            List<String> levels = roleManageService.maxDocLevelsForUser(userId);
+            result.setDocLevels(levels);
+            result.setDocLevel(levels.isEmpty() ? "L4" : levels.get(0));
         } else {
             SysRole role = resolveSelectedRole(userId, roleId);
             if (role == null) {
@@ -54,9 +62,13 @@ public class MenuServiceImpl implements MenuService {
             }
             roleCodes = List.of(role.getRoleCode());
             perms = "ROLE_ADMIN".equals(role.getRoleCode())
-                    ? permissionMapper.selectAllActive()
+                    ? RoleExclusivePermissions.filterForAdmin(permissionMapper.selectAllActive())
                     : permissionMapper.selectByRoleId(roleId);
             result.setCurrentRole(RoleVO.of(role));
+            // 所选角色的可访问文档等级集合：由角色管理勾选（超管固定 L1~L4 全部），ai-service 据此过滤检索结果
+            List<String> levels = roleManageService.docLevelsOf(role);
+            result.setDocLevels(levels);
+            result.setDocLevel(roleManageService.docLevelOf(role));
         }
         result.setRoles(roleCodes);
 

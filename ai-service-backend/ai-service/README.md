@@ -2,8 +2,8 @@
 
 两条业务链路共用同一套向量知识库：
 
-1. **AI 智能客服**（本次所选角色拥有 `ai-chat:view` 权限的账号，如普通用户 / 客服 / 管理员；**人工客服角色 `ROLE_HUMAN_AGENT` 不开放**）：`POST /api/chat/stream`（SSE 流式）或 `POST /api/chat`，用户问题 → 8001 `bge-m3` 向量化 → Milvus 检索（按可访问密级过滤）→ `/v1/rerank` 重排 → 8000 vLLM 对话模型（`qwen3.5-4b`）生成回答，并返回引用的知识片段。前端入口：**客服中心 → AI 智能客服**。
-2. **RAG 知识管理**（内部工具，仅 `ROLE_ADMIN` / `ROLE_MANAGER`）：按「知识类型 → 文档 → 切块」组织知识：把文档直接插入或切块后经 8001 的 `bge-m3` 向量化写入向量知识库，**每个切块携带类型、资料等级、备注等业务元信息**，并提供语义检索、重排与元信息查看。
+1. **AI 智能客服**（本次所选角色拥有 `ai-chat:view` 权限的账号，如普通用户 / 客服 / 管理员；**人工客服角色 `ROLE_HUMAN_AGENT` 不开放**）：`POST /api/chat/stream`（SSE 流式）或 `POST /api/chat`，用户问题 → 向量化（默认硅基流动 `BAAI/bge-m3`）→ Milvus 检索（按可访问密级过滤）→ 重排（默认硅基流动 `BAAI/bge-reranker-v2-m3`）→ 8000 vLLM 对话模型（`qwen3.5-4b`）生成回答，并返回引用的知识片段。前端入口：**客服中心 → AI 智能客服**。
+2. **RAG 知识管理**（内部工具，仅 `ROLE_ADMIN` / `ROLE_MANAGER`）：按「知识类型 → 文档 → 切块」组织知识：把文档直接插入或切块后经 `BAAI/bge-m3` 向量化写入向量知识库，**每个切块携带类型、资料等级、备注等业务元信息**，并提供语义检索、重排与元信息查看。
    - **内部工具 → RAG 知识管理**：创建/编辑/删除知识类型；在类型下「添加内容」（上传文件或粘贴文本 × 直接插入或切块入库），查看每篇文档的切块明细，检索测试
    - 内部工具 → 文档提取切块 → 「上传到向量知识库」（同样可选类型与资料等级）
 
@@ -12,17 +12,18 @@
 ```bash
 # 1) 先启动 Milvus（首次或机器重启后）
 cd ~/milvus && docker compose up -d          # milvus-standalone 19530 / etcd / minio
-# 2) 启动 vLLM 模型（本机 macOS）：8001 bge-m3 向量 + 8000 对话模型 qwen3.5-4b
-cd vllm && VLLM_SERVICES=embed ./start-mac.sh   # 8001
+# 2) 启动 vLLM 对话模型（本机 macOS，8000）；向量/重排默认走硅基流动远程接口，不再启动本地 8001
 cd vllm && VLLM_SERVICES=chat  ./start-mac.sh   # 8000（智能客服问答）
-# 生产 Linux + GPU 见 vllm/docker-compose.yml
-# 3) 再启动 ai-service
-java -jar ai-service/target/ai-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=vllm
+# 3) 再启动 ai-service（在项目根目录执行；SILICONFLOW_API_KEY 取自根目录 .env 的 apikey，不写死在仓库配置里）
+export SILICONFLOW_API_KEY="$(sed -n 's/^apikey=//p' .env | tr -d '\r\n')"
+java -jar ai-service-backend/ai-service/target/ai-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=vllm
 # 端口 8022；经网关访问 /user-serv/ai-serv/api/**
+# 回退本地 8001 向量服务（可选）：vllm: VLLM_SERVICES=embed ./start-mac.sh，ai-service 追加环境变量
+#   VLLM_EMBED_BASE_URL=http://127.0.0.1:8001 VLLM_EMBED_MODEL=bge-m3 VLLM_RERANK_MODEL=bge-m3 VLLM_EMBED_TOKENIZE_SUPPORTED=true
 ```
 
-依赖：8000（vLLM 对话模型，AI 智能客服）、8001（bge-m3 向量/重排）、8010（user-permissions，角色核验）、9080（网关）、**19530（Milvus 2.5.x）**、3308（MySQL，AI 客服会话记忆）、6379（Redis，会话缓存）。
-权限：`/api/chat/**` 需要网关校验 JWT，并由 `AdminRoleFilter` 按**本次所选角色**（`X-Role-Id`，缺省合并全部角色）实时校验 `ai-chat:view` 权限——人工客服账号（`ROLE_HUMAN_AGENT`，只有「人工客服工作台」权限）调用对话接口返回 `403 当前角色无权使用 AI 智能客服（人工客服账号请前往「人工客服工作台」接待客户）`，权限服务不可用时按 `X-Role-Code` 兜底；所选角色同时决定可检索密级（管理员/经理可到 L1，其余 L4）。其余接口仅 `ROLE_ADMIN` / `ROLE_MANAGER` 可访问。
+依赖：8000（vLLM 对话模型，AI 智能客服）、**硅基流动 API（`https://api.siliconflow.cn`，向量 `BAAI/bge-m3` + 重排 `BAAI/bge-reranker-v2-m3`，需 `SILICONFLOW_API_KEY`）**、8010（user-permissions，角色核验）、9080（网关）、**19530（Milvus 2.5.x）**、3308（MySQL，AI 客服会话记忆）、6379（Redis，会话缓存）。
+权限：`/api/chat/**` 需要网关校验 JWT，并由 `AdminRoleFilter` 按**本次所选角色**（`X-Role-Id`，缺省合并全部角色）实时校验 `ai-chat:view` 权限——人工客服账号（`ROLE_HUMAN_AGENT`，只有「人工客服工作台」权限）调用对话接口返回 `403 当前角色无权使用 AI 智能客服（人工客服账号请前往「人工客服工作台」接待客户）`，权限服务不可用时按 `X-Role-Code` 兜底；所选角色同时决定可检索密级：取权限服务 `/system_front/menus` 返回的 `docLevel`（在「角色管理」中配置的文档访问密级，超级管理员固定 `L1`，缺省 `L4`），由 `AdminRoleFilter` 写入 `X-Doc-Clearance`，`ChatController.maxAccess()` 据此收敛检索范围。`/api/session-records/**` 与 `/api/dashboard/**` 需要 `sessions:view` 权限（超管 / 管理员 / 客服默认拥有）。其余接口（知识库管理、`/api/embed`、`/api/rerank` 等）仍仅 `ROLE_ADMIN` / `ROLE_MANAGER`（`rag.allowed-roles`）可访问。
 启动时若连不上 Milvus 会按 `rag.milvus.connect-retries`（默认 10 次 × 2s）重试后明确报错退出；临时需要退回进程内实现可设 `RAG_MILVUS_ENABLED=false`（会重新读取本地 `chunks.json` 快照）。
 
 ## 数据模型
@@ -44,17 +45,19 @@ java -jar ai-service/target/ai-service-0.0.1-SNAPSHOT.jar --spring.profiles.acti
 | `strategy` / `chunkSize` / `chunkOverlap` | `insert_only`（直接插入整块）或 `recursive_symbol` / `overlap_window` 及参数 |
 | `model` / `dimension` / `createdAt` | 向量模型（bge-m3）、维度（1024）、入库时间 |
 
-## 资料密级（L1~L4）
+## 资料等级与角色访问控制（L1~L4）
 
-| 代码 | 含义 | rank | 可访问说明 |
+| 代码 | 含义 | rank | 说明 |
 |---|---|---|---|
-| `L1` | 绝密 | 1 | 最高密级；仅 clearance=L1 可见 |
-| `L2` | 机密 | 2 | clearance=L1/L2 可见 |
-| `L3` | 内部 | 3 | clearance=L1/L2/L3 可见 |
-| `L4` | 公开 | 4 | 默认等级；任意 clearance 可见 |
+| `L1` | 绝密 | 1 | 最高密级 |
+| `L2` | 机密 | 2 | 次于绝密 |
+| `L3` | 内部 | 3 | 内部资料 |
+| `L4` | 公开 | 4 | 默认等级 |
 
-- 创建资料时在 `POST /api/knowledge/index` 传 `level`，**不传默认 `L4`**，非法值返回 400；同一篇文档的所有切块继承该等级。
-- 检索时传 `clearance`（可访问密级）：只返回密级不高于它的切块（`clearance=L2` 可检索 L2/L3/L4，不会返回 L1）；不传 `clearance` 表示不过滤。目前为「等级标记 + 检索过滤」，所有可进入内部工具的管理员均可管理全部等级；后续可在网关/问答层按登录用户密级强制注入 `clearance`。
+- **资料等级设置在知识类型上**：每个知识类型有一个资料等级（`L1` 绝密 ~ `L4` 公开，默认 `L4`），在 RAG 知识管理「编辑类型 → 资料等级」（`POST /api/knowledge/types` / `PUT /api/knowledge/types/{id}` 的 `level` 字段）中设置。该类型下的全部文档（`POST /api/knowledge/index`）自动继承所属类型的等级，不在文档级单独设置；修改类型等级时同步重写该类型下全部切块的 `level` 元数据（不重新向量化，即时生效，返回 `levelChanged` / `updatedChunks`）。
+- **角色按等级访问**：角色管理（`/system_front/roles`）的 `docLevels` 为该角色可访问的等级集合，可任意勾选 1~4 个等级（如仅 `["L4"]`、`["L3","L4"]`，甚至 `["L1","L4"]`）；旧字段 `docLevel` 兼容保留为集合中的最高等级。`ROLE_ADMIN` 固定为 `L1,L2,L3,L4` 全部等级。`/system_front/menus` 返回当前所选角色的 `docLevels`（旧 token 未带角色时取全部正常角色的并集）。
+- **检索过滤**：AI 智能客服按 `X-Doc-Levels`（`AdminRoleFilter` 依据角色 `docLevels` 写入）只命中 `level` 属于该集合的切块（Milvus 下推 `level in [...]`）；请求体可选的 `clearance` 仅作为本次检索上限再收窄（如角色可访问 L3/L4，本次传 `L4` 则只看公开资料），即使传 `L1` 也不会超出角色可访问集合；权限服务不可用时按 `L4` 保守兜底。知识库管理页「检索测试」由页面传 `clearance`，不受角色等级集合限制。
+- 旧数据迁移：user-permissions 启动时把 `sys_role_doc_level` 旧单值语义展开写入 `doc_levels`（L1→L1~L4、L2→L2~L4、L3→L3~L4、L4→L4），仅填充为空的行；`ai-service` 在缺少 `X-Doc-Levels` 时也按旧 `X-Doc-Clearance` 层级展开兜底；旧知识类型快照缺少 `level` 字段时按默认 `L4` 处理（旧 `allowedRoles` 字段已废弃并忽略）。
 
 ## 接口一览
 
@@ -62,19 +65,19 @@ java -jar ai-service/target/ai-service-0.0.1-SNAPSHOT.jar --spring.profiles.acti
 |---|---|---|
 | GET | `/api/health` | 连通性、1024 维自检、`vectorStore`（`milvus`/`memory`）、`storeSize`、`typeCount`、`chatModel` / `chatProbe`（对话模型探活） |
 | GET | `/api/config` | 模型、维度、`vectorStore`、类型列表（含统计）、密级选项 `levels[]`、`defaultLevel`、检索参数（含当前阈值 `scoreThreshold` 与默认值 `defaultScoreThreshold`） |
-| GET | `/api/knowledge/types` | 类型列表 + 每类 `docCount` / `chunkCount` + 全局 `typeCount/archiveCount/chunkCount` |
-| POST | `/api/knowledge/types` | `{name, description?}` 新建类型（重名 400） |
-| PUT | `/api/knowledge/types/{id}` | 改名称 / 描述；改名级联刷新其下切块 `category`，返回 `renamedChunks` |
+| GET | `/api/knowledge/types` | 类型列表（含 `level` / `levelLabel`）+ 每类 `docCount` / `chunkCount` + 全局 `typeCount/archiveCount/chunkCount` |
+| POST | `/api/knowledge/types` | `{name, description?, level?}` 新建类型（重名 400；`level` 默认 `L4`，非法值 400） |
+| PUT | `/api/knowledge/types/{id}` | 改名称 / 描述 / `level`；改名级联刷新其下切块 `category`（`renamedChunks`），改等级同步刷新其下全部切块 `level`（`levelChanged` / `updatedChunks`） |
 | DELETE | `/api/knowledge/types/{id}` | 删除类型并级联删除其下全部切块，返回 `removedArchives` / `removedChunks` |
 | GET | `/api/knowledge/archives?typeId=` | 某类型下文档列表（聚合块数、字符数、等级、策略、备注、时间） |
-| POST | `/api/knowledge/index` | 插入 / 切块入库，见下 |
+| POST | `/api/knowledge/index` | 插入 / 切块入库，见下（资料等级继承所属类型，无需传 `level`） |
 | GET | `/api/knowledge/list?archiveId=&typeId=&category=` | 已入库切块及完整元信息（含 `content`） |
 | POST | `/api/knowledge/search` | `{question, topK?, typeId?, category?, clearance?, rerank?, scoreThreshold?}`，COSINE 候选 + `/v1/rerank` 精排；低于阈值的过滤（`scoreThreshold` 仅本次覆盖，不落盘） |
 | GET | `/api/knowledge/retrieval-settings` | 全局检索阈值：`scoreThreshold`、`defaultScoreThreshold`、`min`、`max` |
 | PUT | `/api/knowledge/retrieval-settings` | `{scoreThreshold}`（0~1），保存并持久化到 `rag.data-dir/retrieval-settings.json`，检索测试与 AI 客服引用即时生效 |
 | DELETE | `/api/knowledge/archive/{archiveId}` | 删除一篇文档的全部切块 |
 | POST | `/api/embed` / `/api/rerank` | 向量化 / 重排调试 |
-| GET | `/api/chat/info` | 智能客服状态：`model`、`ready`、`availableModels`、`error`、`maxTokens`、`ragTopK`、密级策略、`memory`（会话存储与 Redis 缓存健康状态） |
+| GET | `/api/chat/info` | 智能客服状态：`model`、`ready`、`availableModels`、`error`、`maxTokens`、`ragTopK`、`docClearance`（当前所选角色的文档访问密级）、`memory`（会话存储与 Redis 缓存健康状态） |
 | POST | `/api/chat` | 非流式问答：返回 `reply` + `references`（引用知识）+ `usage` + `latencyMs` + `conversationId`（本轮问答自动落库） |
 | POST | `/api/chat/stream` | 流式问答（SSE）：`status → meta → delta* → done`，异常时 `error`；`meta`/`done` 带 `conversationId`，`done` 带 `conversationTitle` 与 `memoryPersisted` |
 | GET | `/api/chat/reference?chunkId=` | 参考知识详情：返回该切块的完整 `content` 与全部元信息（按身份密级校验，越权返回 `403`） |
@@ -84,6 +87,32 @@ java -jar ai-service/target/ai-service-0.0.1-SNAPSHOT.jar --spring.profiles.acti
 | PUT | `/api/chat/sessions/{conversationId}` | 重命名会话 `{title}`（≤100 字） |
 | DELETE | `/api/chat/sessions/{conversationId}` | 删除会话及其消息 |
 | DELETE | `/api/chat/sessions/{conversationId}/messages` | 清空会话消息（保留会话与标题） |
+| GET | `/api/session-records` | **会话记录**（跨 AI 与人工客服只读视图，需 `sessions:view` 权限）：`keyword` / `type(AI\|HUMAN)` / `status(OPEN 进行中含排队 \| ENDED 已结束 \| WAITING\|ACTIVE\|DONE\|CLOSED\|EMPTY)` / `startDate` / `endDate`（`yyyy-MM-dd`，按 Asia/Shanghai 自然日，左闭右开）/ `page` / `size`（默认 10，最大 100），按最近更新时间倒序；返回 `{records[], total, page, size, pages}` |
+| GET | `/api/session-records/{type}/{sessionId}` | **会话详情**：统一元信息 + `messages[]`（`senderRole`：AI 为 `user`/`ai`，人工为 `user`/`agent`/`system`，含 `senderName`、`content`、`createdAt`）；不存在返回 `code=404`，非法类型 `code=400`；人工会话额外返回 `acceptedAt` / `closedAt` / `endedBy` / `aiConversationId` |
+| GET | `/api/dashboard/overview` | **工作台运营统计**（真实会话数据，需 `sessions:view` 权限）：返回 `today`（今日 AI / 人工 / 总会话数）、`stats`（今日会话 / 今日活跃用户 / AI 解决率 / 平均响应 四张卡片，含 `value`、`hint`、`tip`、`trendText`、`tone(good\|bad\|flat)`）、`trend`（最近 7 天 `days` / `weekdays` / `aiSessions` / `humanSessions` / 合计与 `rangeLabel`） |
+
+### 会话记录（`/api/session-records`）
+
+- **数据来源**：同一 MySQL 库的 `ai_chat_session` / `ai_chat_message`（AI 智能客服）与 `human_chat_session` / `human_chat_message`（人工客服），客户展示名关联 `sys_user`（`nickname` → `username`）；实现见 `service/SessionRecordStore`（`UNION ALL` 统一成 `type / sessionId / userId / userName / agentName / question / lastMessage / status / statusLabel / messageCount / createdAt / updatedAt`）。只读，不修改任何会话。
+  - 状态取值：人工 `WAITING` 排队中 / `ACTIVE` 进行中 / `CLOSED` 已结束；AI `message_count>0` 为 `DONE` 已完成、否则 `EMPTY` 未开始。`status=OPEN` 等价 `IN ('WAITING','ACTIVE')`，`status=ENDED` 等价 `IN ('DONE','EMPTY','CLOSED')`。
+  - 排序规则：`updated_at DESC`（人工取 `closed_at`，未结束取 `updated_at`）。
+  - 排序规则冲突：`ai_chat_*` 字符列为 `utf8mb4_general_ci`，`human_chat_*` 与 `sys_user` 为 `utf8mb4_0900_ai_ci`，`UNION` 中 AI 侧显式 `COLLATE utf8mb4_0900_ai_ci`；关联客户用 `u.id = CAST(s.user_id AS UNSIGNED)`，避免 Illegal mix of collations。
+  - `keyword` 对客户名 / 咨询内容 / 最近消息 / 客服名 / 会话编号做 `LIKE` 模糊匹配（`%`、`_` 已转义为字面量）；详情消息最多返回 1000 条。
+- **访问控制**：`AdminRoleFilter` 对 `/api/session-records/**` 按当前所选角色（`X-Role-Id`，缺省合并全部角色）实时校验 `sessions:view` 权限，无权限返回 HTTP 403 `无访问权限：当前角色无权查看会话记录`；权限服务不可用返回 503。默认授权：`ROLE_ADMIN`、`ROLE_MANAGER`、`ROLE_CUSTOMER_SERVICE`；`ROLE_USER` 与 `ROLE_HUMAN_AGENT` 无权限（侧边栏也不显示「会话记录」，工作台不展示「查看会话记录」入口与「最近会话」卡片）。
+- **前端**：`ai-service-frontend` 的「客服中心 → 会话记录」（`/sessions`，`views/sessions/index.vue`）调用上述接口；工作台「最近会话」取 `GET /api/session-records?page=1&size=5`。
+
+### 工作台运营统计（`/api/dashboard/overview`）
+
+- **实现**：`service/DashboardStore`（只读 `JdbcTemplate` 聚合）+ `api/DashboardController`；所有时间口径为 Asia/Shanghai 自然日（`[当日 00:00:00, 次日 00:00:00)` 毫秒区间）。
+- **指标口径**：
+  - 今日会话 = 当日新建的 `ai_chat_session` 数 + `human_chat_session` 数；卡片提示给出 AI / 人工拆分；环比对比昨日总数。
+  - 今日活跃用户 = 当日在两类会话中出现过的去重客户数（`user_id` 字符串去重，同一客户跨 AI / 人工只计一次）；提示给出 AI / 人工各自去重人数。
+  - AI 解决率 = 当日已产生消息（`message_count > 0`）的 AI 会话中，未被 `human_chat_session.ai_conversation_id` 关联转人工的比例；无有效 AI 会话显示 `—`；环比单位为「个百分点」。
+  - 平均响应 = 当日 `ai_chat_message` 中 `role='assistant' AND error=0 AND latency_ms IS NOT NULL` 的平均耗时（毫秒转秒，保留两位小数）；无数据显示 `—`；越低越好（下降为绿色 good）。
+  - 最近 7 天趋势 = 含今天在内的 7 个自然日，逐日统计 AI / 人工新建会话数（`days` 为 `MM-dd`，最后一天为今天；`weekdays` 为中文星期；`rangeLabel` 形如 `12-24 ~ 12-30`）。
+- **趋势文案**：`trendText` 由后端生成（如 `较昨日 +12.5%`、`较昨日 -14.1 个百分点`、`较昨日 -0.08 s`、`与昨日持平`、`昨日无数据`、`今日暂无 AI 会话`），`tone` 为 `good / bad / flat`，前端只负责着色与箭头。
+- **访问控制**：与 `/api/session-records/**` 相同，`AdminRoleFilter` 校验当前所选角色的 `sessions:view` 权限，无权限返回 HTTP 403 `无访问权限：当前角色无权查看工作台统计`，权限服务不可用返回 503；默认授权 `ROLE_ADMIN`、`ROLE_MANAGER`、`ROLE_CUSTOMER_SERVICE`，`ROLE_USER` 与 `ROLE_HUMAN_AGENT` 无权限。
+- **前端**：`views/dashboard/index.vue` 调用 `GET /ai-serv/api/dashboard/overview`（`api/dashboard.js#getOverview`），展示欢迎横幅（按小时问候 + 今日会话摘要）、四张指标卡（含口径说明 tooltip 与环比）、最近 7 天趋势柱状图（全部 / AI / 人工切换、纵轴自适应、悬停明细、数值标签、今天高亮）与最近会话；无 `sessions:view` 权限的普通用户不请求统计与最近会话接口，只展示欢迎横幅、快捷入口（AI 对话 / 个人中心）与引导卡片。`utils/mock.js` 中演示用 `dashboardStats` / `weeklyTrend` 已删除。
 
 ### `POST /api/knowledge/index`
 
@@ -128,8 +157,8 @@ java -jar ai-service/target/ai-service-0.0.1-SNAPSHOT.jar --spring.profiles.acti
 
 - `message`（或 `question`）必填，≤2000 字；`history` 仅接受 `user` / `assistant`，最多携带 `vllm.chat.history-max-messages`（默认 12）条，过长内容截断为 1500 字，且保证以 `user` 开头。
 - `conversationId`（可选）：会话 ID。**带上后由服务端会话记忆优先**——从 MySQL/Redis 取该会话最近 `history-max-messages` 条消息作为上下文，`history` 仅在服务端会话无历史或存储不可用时兜底；未带（或会话不存在/属于他人）则用请求体 `history`，并在保存时新建会话、在响应的 `conversationId` 返回（若传的 `conversationId` 属于其他用户，绝不会读取或复用该会话，而是新建当前用户自己的会话）。
-- `useRag` 默认 `true`：先走知识库检索（`clearance` 过滤 → `/v1/rerank` 精排 → 取 `topK`，默认 `rag.top-k=5`，最大 10）；`false` 时直接问答并提示模型未启用知识库。
-- **密级由后端按身份收敛**，不信任前端：`ROLE_ADMIN` / `ROLE_MANAGER`（`rag.allowed-roles`）最高可检索 `L1`（默认即 `L1`，可传 `clearance` 下调）；其余登录用户上限固定 `L4`，即使请求传 `clearance=L1` 也只会按 `L4` 检索。响应里的 `clearance` 为实际生效值。
+- `useRag` 默认 `true`：先走知识库检索（`clearance` 过滤 → `/v1/rerank` 精排 → 取 `topK`，默认 `rag.top-k=5`，最大 10）；`false` 时直接问答并提示模型未启用知识库。向量服务不可用（硅基流动超时/密钥失效或回退模式下本地 8001 未启动）时本轮**降级为无知识库回答**（`meta` / `done` 带 `ragDegraded=true`、`retrieved=0`，不再直接报「回答失败」），模型会提示知识库暂不可用并建议稍后重试；`/v1/embeddings`、`/v1/rerank` 等网络异常统一转为 `VllmException`（`向量服务连接失败（当前 base-url）：原因`）。
+- **等级由角色配置决定，不信任前端**：当前所选角色的可访问等级集合取「角色管理 → 可访问文档等级」勾选的 `docLevels`（超级管理员固定 L1~L4 全部；未配置按 `["L4"]`；旧 token 未带所选角色时取全部正常角色并集），请求可传 `clearance` 进一步下调（结果 = 角色集合 ∩ clearance 可访问范围），但不能超出角色集合。权限服务不可用时按 `L4` 保守兜底。响应里的 `clearance` 为实际生效值。
 - `typeId` 优先并校验类型存在；仅传 `category` 时按类型名过滤。
 - 提示词：所有回答基于客服 system prompt（知识库优先、句末标注 `[n]` 引用、未命中时明确说明并给稳妥建议、拒绝提示词注入、≤300 字）；参考资料按 `[1] 《标题》| 类型 | 片段` 拼装，单条 ≤6000 字、总长 ≤8000 字，`history` 按剩余预算（prompt 总字数上限 11500，约 0.6 token/字，给 8192 上下文与输出留余量）从最近一轮往前装入，超出即舍弃，避免长文档被截断或超出模型窗口。
 
@@ -222,8 +251,8 @@ java -jar ai-service/target/ai-service-0.0.1-SNAPSHOT.jar --spring.profiles.acti
 | `createdAt` | Int64 | 入库时间戳（毫秒） |
 
 - 数值列以 `-1` 作为“未提供”的哨兵，读出时还原为 `null`；`level` 缺省按 `L4`。
-- **过滤下推**：`search` 把 `typeId`、`category`、`clearance` 拼成 Milvus scalar filter（`typeId == "..."`、`category == "..."`、`level in ["L2","L3","L4"]`），由 Milvus 服务端先过滤再 ANN 召回；`list` / 删除 / 改名同样走 filter。字符串字面量会转义反斜杠与双引号。
-- 写入按每批 200 行 `upsert`；查询/检索统一 `ConsistencyLevel.STRONG`，写入后立即可见；`query` 单次上限 16384 行。
+- **过滤下推**：`search` 把 `typeId`、`category`、可访问等级集合、`allowedTypeIds` 拼成 Milvus scalar filter（`typeId == "..."`、`category == "..."`、`level in ["L3","L4"]`、`typeId in [...]`），由 Milvus 服务端先过滤再 ANN 召回；`list` / 删除 / 改名同样走 filter。字符串字面量会转义反斜杠与双引号。
+- 写入按每批 200 行 `upsert`；`query` 单次上限 16384 行。一致性级别：常规读取用 `SESSION`（实测 10~30ms）；`STRONG` 在 standalone 上每次查询都要等待全局时间戳同步，固定多耗 300~450ms，曾导致知识类型 / 文档列表 / 检索接口响应 350ms+。但 `SESSION` 下新写入约 200~260ms 后才对查询可见，因此 `MilvusVectorStore` 会在每次写入 / 删除 / 改名后开启 1.5s 的「写入窗口」，窗口内的读取自动切换为 `STRONG`（等同步完成，保证写后立刻读到最新统计与列表），窗口结束后恢复 `SESSION` 快速读取。
 - 类型改名：先按 `typeId` 查出带向量的全部切块，替换 `category` 后批量 `upsert` 回去（向量不变，不重新 embedding）。
 - 业务层（Controller / Catalog / 前端）不感知存储实现；切换后端只改 `rag.milvus.enabled`。
 
@@ -238,11 +267,11 @@ java -jar ai-service/target/ai-service-0.0.1-SNAPSHOT.jar --spring.profiles.acti
 
 ## 约束与实现说明
 
-- 向量固定 **1024 维 / COSINE**，落库前 L2 归一化；请求 8001 **禁止传 `dimensions`**；`/tokenize` 用 `prompt` 字段做超长预检（>8192 token 拒绝），直接插入整篇超长文档会被拒绝，请改用切块。
+- 向量固定 **1024 维 / COSINE**，落库前 L2 归一化；请求 embeddings **禁止传 `dimensions`**（bge-m3 非 Matryoshka 模型，传该参数会 400）。超长预检：本地 vLLM 模式（`vllm.embed.tokenize-supported=true`）调 `/tokenize` 得精确 token 数；默认的硅基流动模式无该端点，改为按字符数保守估算（超过 `rag.max-input-tokens=2048` 拒绝，直接插入整篇超长文档会被拒绝，请改用切块）。`rag.batch-size=8` 限制单次向量化条数，`/v1/rerank` 在客户端按每批 16 篇分批请求，兼容远端批量上限并避免本地模式 Metal OOM。
 - 角色守卫 `security/AdminRoleFilter` 依赖网关注入 `X-User-Id`，再向 8010 实时核验角色：`/api/chat/**` 登录即可用（角色只影响可检索密级上限），其余接口要求 `ROLE_ADMIN`/`ROLE_MANAGER`。
 - 菜单与权限：`document-tool/sql/internal-tool-menu.sql`（内部工具分组 4 → RAG知识管理 18 / 按钮 25，仅授权 `ROLE_ADMIN` 与 `ROLE_MANAGER`）。
 
-配置见 `application-vllm.yaml` 的 `vllm.chat.*`（`base-url` 默认 `http://127.0.0.1:8000`、`model` 默认 `qwen3.5-4b`、`temperature`、`max-tokens`、`enable-thinking`、`history-max-messages`）、`vllm.embed.*` 与 `rag.*`（batch-size / top-k / score-threshold / categories / allowed-roles / data-dir / milvus.*）；对应环境变量 `VLLM_CHAT_BASE_URL`、`VLLM_CHAT_MODEL`、`VLLM_API_KEY`、`VLLM_CHAT_ENABLE_THINKING`、`VLLM_CHAT_HISTORY_MAX`。
+配置见 `application-vllm.yaml` 的 `vllm.chat.*`（`base-url` 默认 `http://127.0.0.1:8000`、`model` 默认 `qwen3.5-4b`、`temperature`、`max-tokens`、`enable-thinking`、`history-max-messages`）、`vllm.embed.*`（`base-url` 默认 `https://api.siliconflow.cn`、`model` 默认 `BAAI/bge-m3`、`rerank-model` 默认 `BAAI/bge-reranker-v2-m3`、`api-key` 取 `SILICONFLOW_API_KEY`、`tokenize-supported` 默认 `false`）与 `rag.*`（batch-size / top-k / score-threshold / categories / allowed-roles / data-dir / milvus.*）；对应环境变量 `VLLM_CHAT_BASE_URL`、`VLLM_CHAT_MODEL`、`VLLM_API_KEY`、`VLLM_CHAT_ENABLE_THINKING`、`VLLM_CHAT_HISTORY_MAX`、`SILICONFLOW_API_KEY`、`VLLM_EMBED_BASE_URL`、`VLLM_EMBED_MODEL`、`VLLM_RERANK_MODEL`、`VLLM_EMBED_TOKENIZE_SUPPORTED`。
 
 检索阈值：`rag.score-threshold` 为初始默认值，可在「RAG 知识管理 → 检索阈值」中调整并持久化到 `rag.data-dir/retrieval-settings.json`（`RetrievalSettings`，重启自动恢复）；该阈值对 bge-m3 rerank 得分与未重排的向量相似度统一生效，检索测试与 AI 智能客服引用共用 `RetrievalService`，先按阈值过滤再取 `topK`。
 `rag.milvus.*` 环境变量：`MILVUS_URI`（默认 `http://127.0.0.1:19530`）、`MILVUS_COLLECTION`（默认 `ai_knowledge_chunks`）、`MILVUS_DATABASE`、`MILVUS_TOKEN`、`MILVUS_DIMENSION`、`RAG_MILVUS_ENABLED`。

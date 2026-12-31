@@ -37,7 +37,16 @@ export const asyncRoutes = [
     name: 'Layout',
     component: () => import('@/layout/index.vue'),
     redirect: '/dashboard',
-    children: []
+    children: [
+      {
+        // 个人中心：所有已登录角色都可查看 / 修改本人资料，不依赖 RBAC 菜单授权
+        // （顶栏头像下拉「个人中心」入口对所有角色展示，不能因角色无 profile:view 菜单而 403）
+        path: 'profile',
+        name: 'Profile',
+        component: () => import('@/views/profile/index.vue'),
+        meta: { title: '个人中心', group: '系统管理', icon: 'Setting' }
+      }
+    ]
   }
 ]
 
