@@ -2,20 +2,26 @@
 # vLLM-Metal 本机部署冒烟验证：检查健康、模型列表与向量维度
 set -uo pipefail
 EMBED_URL="${VLLM_EMBED_BASE_URL:-http://127.0.0.1:8001}"
+SILICONFLOW_EMBED_URL="${VLLM_EMBED_REMOTE_URL:-https://api.siliconflow.cn（BAAI/bge-m3 + BAAI/bge-reranker-v2-m3）}"
 CHAT_URL="${VLLM_CHAT_BASE_URL:-http://127.0.0.1:8000}"
 
-echo "== [1] embed /health =="
-curl -s --max-time 5 -o /dev/null -w "HTTP %{http_code}\n" "$EMBED_URL/health"
+echo "== [0] 本地 embed 探测（默认已切换为硅基流动远程向量，本地 8001 停用时可跳过）=="
+EMBED_HEALTH="$(curl -s --max-time 3 -o /dev/null -w '%{http_code}' "$EMBED_URL/health")"
+if [ "$EMBED_HEALTH" != "200" ]; then
+  echo "本地向量服务 $EMBED_URL 未启动（HTTP ${EMBED_HEALTH}），跳过 [1]~[3]：向量/重排默认走 $SILICONFLOW_EMBED_URL"
+else
+  echo "== [1] embed /health =="
+  echo "HTTP $EMBED_HEALTH"
 
-echo "== [2] embed /v1/models =="
-curl -s --max-time 5 "$EMBED_URL/v1/models" | python3 -c \
-  "import sys,json; d=json.load(sys.stdin); print([x['id'] for x in d.get('data',[])])" 2>/dev/null
+  echo "== [2] embed /v1/models =="
+  curl -s --max-time 5 "$EMBED_URL/v1/models" | python3 -c \
+    "import sys,json; d=json.load(sys.stdin); print([x['id'] for x in d.get('data',[])])" 2>/dev/null
 
-echo "== [3] /v1/embeddings 维度与批量顺序 =="
-curl -s --max-time 120 "$EMBED_URL/v1/embeddings" \
-  -H 'Content-Type: application/json' \
-  -d '{"model":"bge-m3","input":["员工档案借阅流程是什么？","合同审批需要几级签批？"]}' \
-  | python3 -c "
+  echo "== [3] /v1/embeddings 维度与批量顺序 =="
+  curl -s --max-time 120 "$EMBED_URL/v1/embeddings" \
+    -H 'Content-Type: application/json' \
+    -d '{"model":"bge-m3","input":["员工档案借阅流程是什么？","合同审批需要几级签批？"]}' \
+    | python3 -c "
 import sys, json
 d = json.load(sys.stdin)
 if 'error' in d:
@@ -28,6 +34,7 @@ print('usage =', d.get('usage'))
 assert len(vectors) == 2 and len(vectors[0]) == 1024, '维度或条数不符合预期'
 print('PASS: bge-m3 输出 1024 维，符合 Milvus FLOAT_VECTOR(1024) + COSINE')
 "
+fi
 
 echo "== [4] chat /health 与对话生成（若未启动则跳过）=="
 CHAT_MODEL="${VLLM_CHAT_MODEL_NAME:-qwen3.5-4b}"

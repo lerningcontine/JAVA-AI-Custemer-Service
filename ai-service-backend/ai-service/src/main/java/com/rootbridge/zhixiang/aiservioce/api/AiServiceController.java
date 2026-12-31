@@ -81,8 +81,8 @@ public class AiServiceController {
         if (remark != null && remark.length() > 500) {
             throw new IllegalArgumentException("备注不能超过 500 字");
         }
-        // 资料密级：L1 最高（绝密）~ L4 最低（公开），创建时设置，未指定默认 L4
-        DataLevel level = DataLevel.parseOrDefault(str(body.get("level")));
+        // 资料等级继承所属知识类型的等级（L1 绝密 ~ L4 公开），不在文档级单独设置
+        DataLevel level = type.level();
         String title = str(body.get("title"));
         if (title == null || title.isBlank()) {
             title = "未命名文档";

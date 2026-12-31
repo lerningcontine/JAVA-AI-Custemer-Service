@@ -2,6 +2,7 @@ package com.rootbridge.zhixiang.aiservioce.security;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.rootbridge.zhixiang.aiservioce.config.RagProperties;
+import com.rootbridge.zhixiang.aiservioce.vector.DataLevel;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -42,8 +43,11 @@ public class AuthzClient {
         this.restTemplate = new RestTemplate(factory);
     }
 
-    /** 用户在所选角色（roleId 为空时合并全部角色）下的角色编码与权限码 */
-    public record UserAuth(List<String> roles, List<String> permissions) {
+    /**
+     * 用户在所选角色（roleId 为空时合并全部角色）下的角色编码、权限码与可访问文档等级。
+     * docLevels 为显式等级集合（L1~L4 的任意子集，如 ["L3","L4"]）；docLevel 为兼容字段（集合中的最高等级）。
+     */
+    public record UserAuth(List<String> roles, List<String> permissions, String docLevel, List<String> docLevels) {
         public boolean hasPermission(String permCode) {
             return permissions != null && permissions.contains(permCode);
         }
@@ -93,8 +97,35 @@ public class AuthzClient {
                     }
                 });
             }
+            // 角色可访问文档等级：优先读取显式集合 docLevels；旧版权限服务只返回 docLevel（最高密级）时按层级展开兜底
+            List<String> docLevels = new ArrayList<>();
+            JsonNode levelNodes = body.path("data").path("docLevels");
+            if (levelNodes.isArray()) {
+                levelNodes.forEach(node -> {
+                    if (node.isTextual()) {
+                        String v = node.asText().trim().toUpperCase();
+                        if (v.matches("L[1-4]") && !docLevels.contains(v)) {
+                            docLevels.add(v);
+                        }
+                    }
+                });
+            }
+            String docLevel = body.path("data").path("docLevel").asText("").trim().toUpperCase();
+            if (!docLevel.matches("L[1-4]")) {
+                docLevel = "";
+            }
+            if (docLevels.isEmpty()) {
+                DataLevel legacy = DataLevel.parseOrDefault(docLevel.isEmpty() ? "L4" : docLevel);
+                for (DataLevel l : DataLevel.accessibleLevels(legacy)) {
+                    docLevels.add(l.name());
+                }
+            }
+            docLevels.sort((a, b) -> Integer.compare(DataLevel.fromStored(a).rank(), DataLevel.fromStored(b).rank()));
+            if (docLevel.isEmpty()) {
+                docLevel = docLevels.isEmpty() ? "L4" : docLevels.get(0);
+            }
             unavailableUntil = 0L;
-            return new UserAuth(List.copyOf(roles), List.copyOf(permissions));
+            return new UserAuth(List.copyOf(roles), List.copyOf(permissions), docLevel, List.copyOf(docLevels));
         } catch (RestClientException e) {
             unavailableUntil = System.currentTimeMillis() + UNAVAILABLE_BACKOFF_MS;
             throw new AuthzUnavailableException("认证服务暂不可用，请稍后重试", e);

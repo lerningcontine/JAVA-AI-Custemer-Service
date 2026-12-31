@@ -1,5 +1,8 @@
 package com.rootbridge.zhixiang.aiservioce.vector;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 资料密级：L1 最高（绝密）→ L4 最低（公开），rank 数字越小越机密。
  * 创建资料时必须指定，未指定默认 L4；所有切块继承所属资料的密级。
@@ -64,6 +67,56 @@ public enum DataLevel {
     /** clearance 是否可访问 docLevel：密级不高于自身（rank 更大）才可访问 */
     public static boolean accessible(DataLevel clearance, DataLevel docLevel) {
         return clearance == null || docLevel.rank() >= clearance.rank();
+    }
+
+    /** 等级编码列表解析为枚举（忽略空白与非法项，去重后按 L1→L4 排序）；null/空返回 null */
+    public static List<DataLevel> parseLevels(java.util.Collection<String> codes) {
+        if (codes == null) {
+            return null;
+        }
+        java.util.EnumSet<DataLevel> set = java.util.EnumSet.noneOf(DataLevel.class);
+        for (String code : codes) {
+            if (code == null) {
+                continue;
+            }
+            for (String part : code.split(",")) {
+                String c = part.trim().toUpperCase();
+                for (DataLevel l : values()) {
+                    if (l.name().equals(c)) {
+                        set.add(l);
+                    }
+                }
+            }
+        }
+        return set.isEmpty() ? null : new ArrayList<>(set);
+    }
+
+    /** 旧版「最高密级」展开为可访问等级集合：L1→L1~L4、L2→L2~L4、L3→L3~L4、L4→L4；null 表示不过滤 */
+    public static List<DataLevel> accessibleLevels(DataLevel clearance) {
+        if (clearance == null) {
+            return null;
+        }
+        List<DataLevel> result = new ArrayList<>();
+        for (DataLevel l : values()) {
+            if (accessible(clearance, l)) {
+                result.add(l);
+            }
+        }
+        return result;
+    }
+
+    /** 集合中可访问范围最大的等级（rank 最小）；空返回 null */
+    public static DataLevel highest(java.util.Collection<DataLevel> levels) {
+        if (levels == null) {
+            return null;
+        }
+        DataLevel best = null;
+        for (DataLevel l : levels) {
+            if (l != null && (best == null || l.rank() < best.rank())) {
+                best = l;
+            }
+        }
+        return best;
     }
 
     /**

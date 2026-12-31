@@ -2,6 +2,7 @@ package com.rootbridge.zhixiang.aiservioce.api;
 
 import com.rootbridge.zhixiang.aiservioce.service.KnowledgeCatalogService;
 import com.rootbridge.zhixiang.aiservioce.service.RetrievalSettings;
+import com.rootbridge.zhixiang.aiservioce.vector.DataLevel;
 import com.rootbridge.zhixiang.aiservioce.vector.KnowledgeType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,20 +40,22 @@ public class KnowledgeTypeController {
         return ApiResponse.ok(catalog.typesPayload());
     }
 
-    /** 新建类型 */
+    /** 新建类型（可指定资料等级 L1~L4，默认 L4；其下文档继承该等级） */
     @PostMapping("/types")
     public ApiResponse<Map<String, Object>> createType(@RequestBody Map<String, Object> body) {
-        KnowledgeType t = catalog.createType(str(body.get("name")), str(body.get("description")));
+        KnowledgeType t = catalog.createType(str(body.get("name")), str(body.get("description")),
+                level(body.get("level")));
         return ApiResponse.ok(catalog.typeView(t.id()));
     }
 
-    /** 编辑类型（名称 / 描述）；改名会同步刷新其下切块的类型名 */
+    /** 编辑类型（名称 / 描述 / 资料等级 L1~L4）；改名同步刷新其下切块类型名，改等级同步刷新其下全部切块的 level */
     @PutMapping("/types/{id}")
     public ApiResponse<Map<String, Object>> updateType(@PathVariable String id,
                                                        @RequestBody Map<String, Object> body) {
         return ApiResponse.ok(catalog.updateType(id,
                 body.containsKey("name") ? str(body.get("name")) : null,
-                body.containsKey("description") ? str(body.get("description")) : null));
+                body.containsKey("description") ? str(body.get("description")) : null,
+                body.containsKey("level") ? level(body.get("level")) : null));
     }
 
     /** 删除类型（级联删除其下所有文档切块） */
@@ -106,5 +109,10 @@ public class KnowledgeTypeController {
 
     private static String str(Object o) {
         return o == null ? null : String.valueOf(o);
+    }
+
+    /** 解析知识类型资料等级：L1 ~ L4（忽略大小写、去空白）；null/空 返回 null（新建默认 L4 / 编辑不修改），非法值 400 */
+    private static DataLevel level(Object raw) {
+        return DataLevel.parseNullable(raw == null ? null : String.valueOf(raw));
     }
 }

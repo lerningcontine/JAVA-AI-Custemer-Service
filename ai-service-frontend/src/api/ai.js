@@ -39,6 +39,15 @@ export const aiApi = {
   // 清空会话消息（保留会话与标题）
   clearSession(conversationId) {
     return request.delete(`/ai-serv/api/chat/sessions/${encodeURIComponent(conversationId)}/messages`)
+  },
+  // ===== 会话记录（跨 AI 智能客服与人工客服的统一只读视图，需 sessions:view 权限） =====
+  // 分页查询：params = { keyword, type: 'AI'|'HUMAN', status: 'OPEN'|'ENDED', startDate: 'yyyy-MM-dd', endDate: 'yyyy-MM-dd', page, size }
+  sessionRecords(params) {
+    return request.get('/ai-serv/api/session-records', { params })
+  },
+  // 会话详情（含完整对话消息）：type 为 AI / HUMAN
+  sessionRecordDetail(type, sessionId) {
+    return request.get(`/ai-serv/api/session-records/${encodeURIComponent(type)}/${encodeURIComponent(sessionId)}`)
   }
   // 流式问答（SSE）请使用 fetch 调用 /api/ai-serv/api/chat/stream，见 views/ai-chat/index.vue
 }

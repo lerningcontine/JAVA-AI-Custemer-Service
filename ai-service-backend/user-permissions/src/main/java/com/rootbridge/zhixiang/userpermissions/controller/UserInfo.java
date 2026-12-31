@@ -64,4 +64,17 @@ public class UserInfo {
                                             @RequestParam(value = "encrypted", required = false, defaultValue = "false") boolean encrypted) {
         return userInfoService.changePassword(userId, oldPassword, newPassword, encrypted);
     }
+
+    /** 当前登录用户资料：所有已登录角色均可访问自己的资料（个人中心） */
+    @GetMapping("/me")
+    public ReturnInformation me(@RequestHeader("X-User-Id") Long userId) {
+        return userInfoService.currentUser(userId);
+    }
+
+    /** 修改当前登录用户资料（昵称 / 真实姓名 / 邮箱 / 手机号），仅能修改本人 */
+    @PutMapping("/profile")
+    public ReturnInformation updateProfile(@RequestHeader("X-User-Id") Long userId,
+                                           @RequestBody Map<String, Object> body) {
+        return userInfoService.updateProfile(userId, body);
+    }
 }

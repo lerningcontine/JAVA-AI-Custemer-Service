@@ -25,22 +25,32 @@ vllm:
     connect-timeout: 5s
     read-timeout: 120s
   embed:
-    base-url: ${VLLM_EMBED_BASE_URL:http://127.0.0.1:8001}
-    # 与 docker-compose.yml 的 VLLM_EMBED_SERVED_NAME 一致
-    model: ${VLLM_EMBED_MODEL:bge-m3}
-    api-key: ${VLLM_API_KEY:}
+    # 默认接入硅基流动 SiliconFlow（OpenAI 兼容 /v1/embeddings + /v1/rerank），本地 8001 bge-m3 默认停用。
+    # 如需回退本地 vLLM：VLLM_EMBED_BASE_URL=http://127.0.0.1:8001 VLLM_EMBED_MODEL=bge-m3
+    # VLLM_RERANK_MODEL=bge-m3 VLLM_EMBED_TOKENIZE_SUPPORTED=true，并执行 vllm/start-mac.sh 的 embed 服务
+    base-url: ${VLLM_EMBED_BASE_URL:https://api.siliconflow.cn}
+    model: ${VLLM_EMBED_MODEL:BAAI/bge-m3}
+    # 重排模型与向量模型解耦：硅基流动的 rerank 模型为 BAAI/bge-reranker-v2-m3
+    rerank-model: ${VLLM_RERANK_MODEL:BAAI/bge-reranker-v2-m3}
+    # 硅基流动 API Key：启动 ai-service 前从项目根 .env 的 apikey 导出为 SILICONFLOW_API_KEY
+    api-key: ${SILICONFLOW_API_KEY:}
     # bge-m3 固定输出 1024 维，对应 Milvus FLOAT_VECTOR(1024) + COSINE
     expected-dimension: 1024
     connect-timeout: 5s
     read-timeout: 60s
+    # 硅基流动不提供 vLLM 专属的 /tokenize 端点，超长预检改为按字符数保守估算
+    tokenize-supported: ${VLLM_EMBED_TOKENIZE_SUPPORTED:false}
 
 # 向量知识库（切块上传 / 检索）使用参数
 rag:
-  batch-size: 32
+  # 单次 /v1/embeddings 最多携带的文本条数：小批量分片既兼容硅基流动的批量上限，也避免本地 vLLM 模式下
+  # 一次 32 条长文本（如整篇简历约 1.8k token）把 Metal 显存打满（OOM）
+  batch-size: 8
   top-k: 5
   candidate-limit: 50
   score-threshold: 0.35
-  max-input-tokens: 8192
+  # 超过该长度（字符估算或 /tokenize 计数）在入库前直接给出中文提示，避免超长文本被服务端截断
+  max-input-tokens: 2048
   normalize: true
   auth-base-url: ${USER_PERMISSIONS_BASE_URL:http://127.0.0.1:8010}
   allowed-roles:

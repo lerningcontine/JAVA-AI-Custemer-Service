@@ -22,5 +22,26 @@ export const userManageApi = {
   },
   remove(id) {
     return request.delete(`/system_front/users/${String(id)}`)
+  },
+  // ===== 角色管理 =====
+  // 权限树（分组 → 菜单 → 按钮，节点带 exclusiveRoles 标记角色专属权限）
+  permissionTree() {
+    return request.get('/system_front/permissions')
+  },
+  createRole(data) {
+    return request.post('/system_front/roles', data)
+  },
+  updateRole(id, data) {
+    return request.put(`/system_front/roles/${String(id)}`, data)
+  },
+  removeRole(id) {
+    return request.delete(`/system_front/roles/${String(id)}`)
+  },
+  // ===== 系统设置：默认创建账户的角色 =====
+  getDefaultRole() {
+    return request.get('/system_front/settings/default-role')
+  },
+  updateDefaultRole(roleId) {
+    return request.put('/system_front/settings/default-role', { roleId })
   }
 }

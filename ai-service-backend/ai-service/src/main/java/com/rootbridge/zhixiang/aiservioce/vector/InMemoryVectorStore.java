@@ -71,7 +71,16 @@ public class InMemoryVectorStore implements VectorStore {
 
     @Override
     public List<Hit> search(float[] queryVector, int limit, String typeId, String category, DataLevel clearance) {
+        return searchByLevels(queryVector, limit, typeId, category, DataLevel.accessibleLevels(clearance));
+    }
+
+    @Override
+    public List<Hit> searchByLevels(float[] queryVector, int limit, String typeId, String category,
+                                    List<DataLevel> allowedLevels) {
         List<Hit> hits = new ArrayList<>();
+        if (allowedLevels != null && allowedLevels.isEmpty()) {
+            return hits;
+        }
         for (KnowledgeChunk c : store.values()) {
             if (typeId != null && !typeId.isBlank() && !typeId.equals(c.typeId())) {
                 continue;
@@ -79,7 +88,7 @@ public class InMemoryVectorStore implements VectorStore {
             if (category != null && !category.isBlank() && !category.equals(c.category())) {
                 continue;
             }
-            if (!DataLevel.accessible(clearance, DataLevel.fromStored(c.level()))) {
+            if (allowedLevels != null && !allowedLevels.contains(DataLevel.fromStored(c.level()))) {
                 continue;
             }
             hits.add(new Hit(c, EmbeddingService.cosine(queryVector, c.vector())));

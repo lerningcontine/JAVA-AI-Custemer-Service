@@ -166,12 +166,25 @@ function isSameRoleSet(a, b) {
   return sa === sb
 }
 
+let defaultRoleId = null
+
 async function loadRoles() {
   try {
     const res = await userManageApi.roles()
-    roleOptions.value = Array.isArray(res?.data) ? res.data : []
+    // 仅展示启用中的角色（角色管理返回全部角色，含已停用）
+    roleOptions.value = (Array.isArray(res?.data) ? res.data : []).filter((r) => r.status === undefined || r.status === 0)
   } catch (e) {
     roleOptions.value = []
+  }
+}
+
+// 系统设置中的「默认创建账户的角色」：新增用户未手动选择角色时预填
+async function loadDefaultRole() {
+  try {
+    const res = await userManageApi.getDefaultRole()
+    defaultRoleId = res?.data?.defaultRoleId ?? null
+  } catch (e) {
+    defaultRoleId = null
   }
 }
 
@@ -201,7 +214,8 @@ function openDialog(row) {
     })
     originalRoleIds = [...roleIds]
   } else {
-    const defaultRole = roleOptions.value.find((r) => r.roleCode === 'ROLE_USER')
+    const defaultRole = roleOptions.value.find((r) => String(r.roleId) === String(defaultRoleId))
+      || roleOptions.value.find((r) => r.roleCode === 'ROLE_USER')
     Object.assign(form, {
       id: null,
       username: '',
@@ -275,7 +289,7 @@ async function removeUser(row) {
 }
 
 onMounted(async () => {
-  await loadRoles()
+  await Promise.all([loadRoles(), loadDefaultRole()])
   await loadUsers()
 })
 </script>

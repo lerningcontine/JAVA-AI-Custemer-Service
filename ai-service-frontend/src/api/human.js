@@ -4,7 +4,7 @@ import request from '@/utils/request'
 // 前端 baseURL 为 /api，故实际路径为 /api/human-serv/**
 export const humanApi = {
   // ===== 人工客服工作台 =====
-  // 工作台概览：在线客服数 / 等待接入 / 我的进行中 / 今日已服务
+  // 工作台概览：待处理用户数（等待接入 + 我的进行中）/ 排队等待 / 我的进行中 / 今日已服务 / 接待上限 capacity
   overview() {
     return request.get('/human-serv/api/agent/overview')
   },
@@ -19,6 +19,14 @@ export const humanApi = {
   // 结束会话（WebSocket 断开时的 REST 兜底）
   closeSession(sessionId) {
     return request.post(`/human-serv/api/agent/sessions/${encodeURIComponent(sessionId)}/close`)
+  },
+  // ===== 系统设置（仅超级管理员） =====
+  // 人工客服接待上限：每名客服最多同时接待客户数
+  getAgentCapacity() {
+    return request.get('/human-serv/api/admin/settings/capacity')
+  },
+  updateAgentCapacity(capacity) {
+    return request.put('/human-serv/api/admin/settings/capacity', { capacity })
   },
   // ===== 客户侧 =====
   // 当前进行中/排队中的人工会话（刷新页面后恢复）

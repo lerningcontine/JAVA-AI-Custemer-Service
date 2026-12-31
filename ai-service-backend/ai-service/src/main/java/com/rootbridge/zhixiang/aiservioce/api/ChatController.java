@@ -47,7 +47,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   <li>{@code DELETE /api/chat/sessions/{id}}              删除会话及其消息</li>
  *   <li>{@code DELETE /api/chat/sessions/{id}/messages}     清空会话消息（保留会话）</li>
  * </ul>
- * 所有已登录用户均可调用；会话按 X-User-Id 归属隔离，密级策略：管理员/经理最高可检索 L1，普通用户仅 L4（公开）。
+ * 所有已登录用户均可调用；会话按 X-User-Id 归属隔离，密级策略：按当前所选角色在「角色管理」中配置的文档访问密级收敛检索范围（超级管理员固定 L1，缺省 L4）。
  * 请求体：{ message | question, conversationId?, history?: [{role, content}], typeId? | category?, clearance?, topK?, useRag?, temperature?, maxTokens? }
  * 带 conversationId 时服务端会话记忆优先（最近 history-max-messages 条），否则退回请求体 history。
  */
@@ -93,7 +93,7 @@ public class ChatController {
 
     /** 对话模型与会话存储状态：前端进入页面时展示模型名、是否就绪、记忆是否可用 */
     @GetMapping("/info")
-    public ApiResponse<Map<String, Object>> info() {
+    public ApiResponse<Map<String, Object>> info(HttpServletRequest request) {
         VllmProperties.Chat cfg = vllmProperties.getChat();
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("model", cfg.getModel());
@@ -101,8 +101,8 @@ public class ChatController {
         data.put("maxTokens", cfg.getMaxTokens());
         data.put("historyMaxMessages", cfg.getHistoryMaxMessages());
         data.put("ragTopK", rag.getTopK());
-        data.put("staffClearance", DataLevel.L1.name());
-        data.put("userClearance", DataLevel.L4.name());
+        // 当前所选角色的文档访问密级（角色管理配置）：L1 最高可访问 L1~L4，L4 仅可访问公开资料
+        data.put("docClearance", maxAccess(request).name());
         try {
             List<String> models = vllm.listChatModels();
             data.put("ready", models.contains(vllm.chatModel()));
@@ -120,7 +120,7 @@ public class ChatController {
     /** 单条参考知识详情：按 chunkId 返回完整内容与全部元信息（带密级校验） */
     @GetMapping("/reference")
     public ApiResponse<Map<String, Object>> reference(@RequestParam String chunkId, HttpServletRequest request) {
-        DataLevel maxAccess = isStaff(request) ? DataLevel.L1 : DataLevel.L4;
+        DataLevel maxAccess = maxAccess(request);
         return ApiResponse.ok(chatService.referenceDetail(chunkId, maxAccess));
     }
 
@@ -224,7 +224,7 @@ public class ChatController {
         }
         List<Map<String, Object>> history = effectiveHistory(req, userId);
         ChatService.Prepared prepared = chatService.prepare(req.question(), history, req.typeId(), req.category(),
-                req.clearance(), req.topK(), req.useRag());
+                req.clearance(), req.allowedLevels(), req.topK(), req.useRag());
         Map<String, Object> data = chatService.complete(prepared, req.temperature(), req.maxTokens());
         String model = vllm.chatModel();
         data.put("model", model);
@@ -267,7 +267,7 @@ public class ChatController {
                 }
                 List<Map<String, Object>> history = effectiveHistory(req, userId);
                 ChatService.Prepared prepared = chatService.prepare(req.question(), history, req.typeId(),
-                        req.category(), req.clearance(), req.topK(), req.useRag());
+                        req.category(), req.clearance(), req.allowedLevels(), req.topK(), req.useRag());
 
                 String model = vllm.chatModel();
                 Map<String, Object> meta = chatService.meta(prepared);
@@ -277,11 +277,13 @@ public class ChatController {
                 }
                 send(emitter, "meta", meta);
                 send(emitter, "status", Map.of("stage", "generating",
-                        "text", prepared.ragEnabled()
+                        "text", prepared.ragDegraded()
+                                ? "知识库检索暂不可用，正在基于通用知识回答…"
+                                : (prepared.ragEnabled()
                                 ? (prepared.references().isEmpty()
                                 ? "知识库未命中相关资料，正在基于通用知识回答…"
                                 : "已命中 " + prepared.references().size() + " 条知识，正在生成回答…")
-                                : "正在生成回答…"));
+                                : "正在生成回答…")));
 
                 VllmClient.ChatResult result = chatService.stream(prepared, req.temperature(), req.maxTokens(), delta -> {
                     if (closed.get()) {
@@ -435,8 +437,11 @@ public class ChatController {
             category = null;
         }
 
-        DataLevel maxAccess = isStaff(request) ? DataLevel.L1 : DataLevel.L4;
-        DataLevel clearance = DataLevel.clamp(DataLevel.parseNullable(str(body.get("clearance"))), maxAccess);
+        DataLevel maxAccess = maxAccess(request);
+        DataLevel requested = DataLevel.parseNullable(str(body.get("clearance")));
+        DataLevel clearance = DataLevel.clamp(requested, maxAccess);
+        // 当前所选角色的可访问文档等级集合（角色管理勾选），请求体 clearance 仅作为本次检索的上限再收窄
+        List<DataLevel> allowedLevels = allowedLevels(request, requested, maxAccess);
 
         Boolean useRag = boolVal(body.get("useRag"));
         Integer topK = intVal(body.get("topK"));
@@ -455,23 +460,51 @@ public class ChatController {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> history = body.get("history") instanceof List<?> list
                 ? (List<Map<String, Object>>) list : List.of();
-        return new ChatRequest(question, history, typeId, category, clearance, topK, useRag, temperature, maxTokens,
-                conversationId);
+        return new ChatRequest(question, history, typeId, category, clearance, allowedLevels, topK, useRag,
+                temperature, maxTokens, conversationId);
     }
 
-    /** 管理员/经理（rag.allowed-roles）可访问 L1，其余登录用户仅 L4 */
-    private boolean isStaff(HttpServletRequest request) {
-        Object attr = request.getAttribute("X-User-Roles");
-        if (attr == null) {
-            return false;
-        }
-        List<String> roles = new ArrayList<>();
-        for (String r : String.valueOf(attr).split(",")) {
-            if (!r.isBlank()) {
-                roles.add(r.trim());
+    /**
+     * 当前所选角色的可访问文档等级集合：AdminRoleFilter 按角色管理勾选的等级集合写入 X-Doc-Levels（如 "L3,L4"）。
+     * 请求体中的 clearance 若指定，则按「密级不高于 clearance」再收窄（如角色可访问 L3/L4，本次传 L4 则只看公开资料）。
+     * 未写入 X-Doc-Levels（旧链路 / 直接调用）时按 X-Doc-Clearance 的层级语义展开兜底。
+     */
+    private List<DataLevel> allowedLevels(HttpServletRequest request, DataLevel requested, DataLevel maxAccess) {
+        Object attr = request.getAttribute("X-Doc-Levels");
+        List<DataLevel> roleLevels;
+        if (attr == null || String.valueOf(attr).isBlank()) {
+            roleLevels = DataLevel.accessibleLevels(maxAccess == null ? DataLevel.L4 : maxAccess);
+        } else {
+            roleLevels = DataLevel.parseLevels(List.of(String.valueOf(attr)));
+            if (roleLevels == null) {
+                roleLevels = List.of();
             }
         }
-        return roles.stream().anyMatch(rag.getAllowedRoles()::contains);
+        if (requested == null) {
+            return roleLevels;
+        }
+        List<DataLevel> cap = DataLevel.accessibleLevels(requested);
+        List<DataLevel> result = new ArrayList<>();
+        for (DataLevel level : roleLevels) {
+            if (cap != null && cap.contains(level)) {
+                result.add(level);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 当前所选角色的文档访问密级上限：由 user-permissions /system_front/menus 的 docLevel 计算
+     * （角色管理 → 文档访问密级；超级管理员固定 L1），AdminRoleFilter 写入 X-Doc-Clearance；
+     * 缺失时按 L4（仅公开资料）保守兜底。请求体中的 clearance 会被收敛到该上限以内。
+     */
+    private DataLevel maxAccess(HttpServletRequest request) {
+        Object attr = request.getAttribute("X-Doc-Clearance");
+        if (attr == null) {
+            return DataLevel.L4;
+        }
+        DataLevel level = DataLevel.parseNullable(String.valueOf(attr));
+        return level == null ? DataLevel.L4 : level;
     }
 
     private static String requireUserId(HttpServletRequest request) {
@@ -498,6 +531,9 @@ public class ChatController {
     private static String friendlyError(Throwable e) {
         String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
         if (e instanceof VllmClient.VllmException) {
+            if (msg.startsWith("向量服务")) {
+                return "知识库向量服务暂时不可用（向量检索/向量化服务未就绪），请稍后重试";
+            }
             if (msg.contains("连接失败") || msg.contains("不可达") || msg.contains("Connection refused")) {
                 return "AI 问答模型暂时不可用（对话服务未启动或正在加载），请稍后重试";
             }
@@ -549,7 +585,7 @@ public class ChatController {
     }
 
     private record ChatRequest(String question, List<Map<String, Object>> history, String typeId, String category,
-                               DataLevel clearance, Integer topK, Boolean useRag,
+                               DataLevel clearance, List<DataLevel> allowedLevels, Integer topK, Boolean useRag,
                                Double temperature, Integer maxTokens, String conversationId) {}
 
     /** 客户端断开或 emitter 不可写时中止生成 */

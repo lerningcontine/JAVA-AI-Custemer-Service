@@ -81,6 +81,18 @@ public class MilvusVectorStore implements VectorStore {
 
     /** Milvus query 单次最大返回窗口（standalone 默认 16384） */
     private static final long QUERY_WINDOW = 16384L;
+    /**
+     * 常规读取使用的一致性级别：SESSION。
+     * STRONG 在 Milvus standalone 上每次查询都要等待全局时间戳同步，实测固定多出 ~300-450ms
+     * （知识类型 / 文档列表 / 检索接口都因此变慢到 350ms+）；SESSION 实测仅 10-30ms。
+     * 但 SESSION 下新写入的数据约有 200~260ms 才对查询可见（实测），因此写入后的极短窗口内
+     * 读取会临时切回 STRONG 等待同步（见 {@link #readConsistency()}），兼顾速度与新鲜度。
+     */
+    private static final ConsistencyLevel CONSISTENCY = ConsistencyLevel.SESSION;
+    /** 写入后保持强一致读取的时间窗（覆盖实测 ~260ms 的同步延迟并留足余量） */
+    private static final long FRESH_WINDOW_MS = 1500L;
+    /** 最近一次写入/删除的时间戳（毫秒），用于写入后的短暂强一致读取 */
+    private volatile long lastWriteAt = 0L;
     /** 单次 upsert 行数上限（避免 gRPC 报文过大） */
     private static final int UPSERT_BATCH = 200;
 
@@ -189,7 +201,7 @@ public class MilvusVectorStore implements VectorStore {
                     .description("RAG 向量知识库切块（bge-m3 1024 维，COSINE）")
                     .collectionSchema(schema)
                     .indexParams(indexes)
-                    .consistencyLevel(ConsistencyLevel.STRONG)
+                    .consistencyLevel(CONSISTENCY)
                     .build());
             client.loadCollection(LoadCollectionReq.builder().collectionName(collection).build());
             log.info("已创建 Milvus 集合并加载：{}（dim={}，COSINE，标量索引 {}）",
@@ -207,6 +219,17 @@ public class MilvusVectorStore implements VectorStore {
 
     // ================= 写入 =================
 
+    /** 当前读取应使用的一致性级别：刚写入后的短窗口用 STRONG 等同步，其余时间用 SESSION 保证速度 */
+    private ConsistencyLevel readConsistency() {
+        long w = lastWriteAt;
+        return (w > 0 && System.currentTimeMillis() - w < FRESH_WINDOW_MS)
+                ? ConsistencyLevel.STRONG : CONSISTENCY;
+    }
+
+    private void markWrite() {
+        lastWriteAt = System.currentTimeMillis();
+    }
+
     @Override
     public void upsert(List<KnowledgeChunk> chunks) {
         if (chunks == null || chunks.isEmpty()) {
@@ -220,6 +243,7 @@ public class MilvusVectorStore implements VectorStore {
             }
             client.upsert(UpsertReq.builder().collectionName(collection).data(rows).build());
         }
+        markWrite();
     }
 
     private JsonObject toRow(KnowledgeChunk c) {
@@ -257,10 +281,20 @@ public class MilvusVectorStore implements VectorStore {
 
     @Override
     public List<Hit> search(float[] queryVector, int limit, String typeId, String category, DataLevel clearance) {
+        return searchByLevels(queryVector, limit, typeId, category, DataLevel.accessibleLevels(clearance));
+    }
+
+    @Override
+    public List<Hit> searchByLevels(float[] queryVector, int limit, String typeId, String category,
+                                    List<DataLevel> allowedLevels) {
         if (limit <= 0) {
             return new ArrayList<>();
         }
-        String filter = buildFilter(null, typeId, category, clearance);
+        // 可检索等级为空：没有任何可命中的切块，直接返回空，避免生成非法过滤表达式
+        if (allowedLevels != null && allowedLevels.isEmpty()) {
+            return new ArrayList<>();
+        }
+        String filter = buildFilterByLevels(null, typeId, category, allowedLevels);
         SearchReq.SearchReqBuilder<?, ?> b = SearchReq.builder()
                 .collectionName(collection)
                 .annsField(F_VECTOR)
@@ -268,7 +302,7 @@ public class MilvusVectorStore implements VectorStore {
                 .topK(limit)
                 .outputFields(SCALAR_FIELDS)
                 .data(List.of(new FloatVec(queryVector)))
-                .consistencyLevel(ConsistencyLevel.STRONG);
+                .consistencyLevel(readConsistency());
         if (!filter.isEmpty()) {
             b.filter(filter);
         }
@@ -292,11 +326,10 @@ public class MilvusVectorStore implements VectorStore {
 
     @Override
     public List<KnowledgeChunk> list(String archiveId, String typeId, String category) {
-        String filter = buildFilter(archiveId, typeId, category, null);
+        String filter = buildFilter(archiveId, typeId, category, (DataLevel) null);
         List<KnowledgeChunk> out = queryChunks(filter, SCALAR_FIELDS, new float[0]);
         out.sort(Comparator.comparing(KnowledgeChunk::archiveId).thenComparingInt(KnowledgeChunk::index));
-        return out;
-    }
+        return out;    }
 
     @Override
     public KnowledgeChunk findById(String chunkId) {
@@ -314,6 +347,7 @@ public class MilvusVectorStore implements VectorStore {
         int removed = countByFilter(filter);
         if (removed > 0) {
             client.delete(DeleteReq.builder().collectionName(collection).filter(filter).build());
+            markWrite();
         }
         return removed;
     }
@@ -324,6 +358,7 @@ public class MilvusVectorStore implements VectorStore {
         int removed = countByFilter(filter);
         if (removed > 0) {
             client.delete(DeleteReq.builder().collectionName(collection).filter(filter).build());
+            markWrite();
         }
         return removed;
     }
@@ -349,6 +384,34 @@ public class MilvusVectorStore implements VectorStore {
         return updated.size();
     }
 
+    /**
+     * 修改某个知识类型下全部切块的资料等级：带向量查回该类型的全部切块，替换 level 后原主键 upsert。
+     * Milvus 不支持标量字段原地更新，只能整行重写；向量原样带回，不调用嵌入模型（无额外向量化开销）。
+     */
+    @Override
+    public int updateLevelByTypeId(String typeId, DataLevel level) {
+        if (typeId == null || typeId.isBlank() || level == null) {
+            return 0;
+        }
+        String filter = F_TYPE_ID + " == \"" + escape(typeId) + "\"";
+        List<String> fields = new ArrayList<>(SCALAR_FIELDS);
+        fields.add(F_VECTOR);
+        List<KnowledgeChunk> chunks = queryChunks(filter, fields, null);
+        if (chunks.isEmpty()) {
+            return 0;
+        }
+        List<KnowledgeChunk> updated = new ArrayList<>();
+        for (KnowledgeChunk c : chunks) {
+            if (!level.name().equals(DataLevel.fromStored(c.level()).name())) {
+                updated.add(c.withLevel(level.name()));
+            }
+        }
+        if (!updated.isEmpty()) {
+            upsert(updated);
+        }
+        return chunks.size();
+    }
+
     @Override
     public int size() {
         return countByFilter("");
@@ -364,7 +427,7 @@ public class MilvusVectorStore implements VectorStore {
                 .filter(F_CHUNK_ID + " != \"\"")
                 .outputFields(List.of(F_TYPE_ID, F_ARCHIVE_ID))
                 .limit(QUERY_WINDOW)
-                .consistencyLevel(ConsistencyLevel.STRONG)
+                .consistencyLevel(readConsistency())
                 .build();
         QueryResp resp = client.query(req);
         Map<String, int[]> stats = new LinkedHashMap<>();
@@ -407,10 +470,19 @@ public class MilvusVectorStore implements VectorStore {
     // ================= 内部工具 =================
 
     /**
-     * 组装 Milvus scalar filter：archiveId / typeId / category 精确匹配，clearance 转为 level in [...]。
-     * 空条件省略；全部为空时返回空串。
+     * 同 {@link #buildFilter(String, String, String, DataLevel)}，clearance 按层级语义展开为可访问等级集合
+     * （如 L2 → L2/L3/L4）；clearance 为 null 表示不按等级过滤。
      */
     public static String buildFilter(String archiveId, String typeId, String category, DataLevel clearance) {
+        return buildFilterByLevels(archiveId, typeId, category, DataLevel.accessibleLevels(clearance));
+    }
+
+    /**
+     * 按等级集合组装过滤条件：allowedLevels 非 null 时追加 {@code level in [...]}（如角色仅可访问 L3、L4）；
+     * null 表示不按等级过滤（管理端检索测试不传 clearance 的场景）；空集合表示没有任何可访问等级。
+     */
+    public static String buildFilterByLevels(String archiveId, String typeId, String category,
+                                             List<DataLevel> allowedLevels) {
         List<String> conds = new ArrayList<>();
         if (notBlank(archiveId)) {
             conds.add(F_ARCHIVE_ID + " == \"" + escape(archiveId) + "\"");
@@ -421,14 +493,17 @@ public class MilvusVectorStore implements VectorStore {
         if (notBlank(category)) {
             conds.add(F_CATEGORY + " == \"" + escape(category) + "\"");
         }
-        if (clearance != null) {
+        if (allowedLevels != null) {
             List<String> allowed = new ArrayList<>();
-            for (DataLevel l : DataLevel.values()) {
-                if (DataLevel.accessible(clearance, l)) {
+            for (DataLevel l : allowedLevels) {
+                if (l != null) {
                     allowed.add("\"" + l.name() + "\"");
                 }
             }
-            if (!allowed.isEmpty()) {
+            if (allowed.isEmpty()) {
+                // 没有任何可访问等级：强制恒假条件
+                conds.add(F_LEVEL + " == \"\"");
+            } else {
                 conds.add(F_LEVEL + " in [" + String.join(", ", allowed) + "]");
             }
         }
@@ -441,7 +516,7 @@ public class MilvusVectorStore implements VectorStore {
                 .filter(filter == null || filter.isEmpty() ? F_CHUNK_ID + " != \"\"" : filter)
                 .outputFields(outputFields)
                 .limit(QUERY_WINDOW)
-                .consistencyLevel(ConsistencyLevel.STRONG)
+                .consistencyLevel(readConsistency())
                 .build();
         QueryResp resp = client.query(req);
         List<KnowledgeChunk> out = new ArrayList<>();
@@ -463,7 +538,7 @@ public class MilvusVectorStore implements VectorStore {
                 .collectionName(collection)
                 .filter(filter == null || filter.isEmpty() ? F_CHUNK_ID + " != \"\"" : filter)
                 .outputFields(List.of("count(*)"))
-                .consistencyLevel(ConsistencyLevel.STRONG)
+                .consistencyLevel(readConsistency())
                 .build();
         QueryResp resp = client.query(req);
         if (resp == null || resp.getQueryResults() == null || resp.getQueryResults().isEmpty()) {

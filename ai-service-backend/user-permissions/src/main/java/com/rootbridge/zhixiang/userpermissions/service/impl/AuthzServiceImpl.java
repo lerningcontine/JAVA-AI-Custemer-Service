@@ -6,6 +6,7 @@ import com.rootbridge.zhixiang.userpermissions.exception.AccessDeniedException;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysPermissionMapper;
 import com.rootbridge.zhixiang.userpermissions.mapper.SysRoleMapper;
 import com.rootbridge.zhixiang.userpermissions.service.AuthzService;
+import com.rootbridge.zhixiang.userpermissions.support.RoleExclusivePermissions;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,11 +61,11 @@ public class AuthzServiceImpl implements AuthzService {
                 return new ArrayList<>();
             }
             perms = ADMIN_ROLE_CODE.equals(role.getRoleCode())
-                    ? permissionMapper.selectAllActive()
+                    ? RoleExclusivePermissions.filterForAdmin(permissionMapper.selectAllActive())
                     : permissionMapper.selectByRoleId(roleId);
         } else if (roleMapper.countUserRoleByCode(userId, ADMIN_ROLE_CODE) > 0) {
-            // 超级管理员默认拥有所有权限
-            perms = permissionMapper.selectAllActive();
+            // 超级管理员默认拥有所有权限（人工客服工作台等角色专属权限除外）
+            perms = RoleExclusivePermissions.filterForAdmin(permissionMapper.selectAllActive());
         } else {
             perms = permissionMapper.selectByUserId(userId);
         }

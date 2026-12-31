@@ -93,7 +93,7 @@ public class NettyWsServer {
                     });
             serverChannel = bootstrap.bind(port).sync().channel();
             log.info("Netty 人工客服 WebSocket 服务已启动：ws://0.0.0.0:{}{}（每客服最多 {} 个并发会话）",
-                    port, path, props.getAgentCapacity());
+                    port, path, hub.getAgentCapacity());
         } catch (Exception e) {
             log.error("Netty WebSocket 服务启动失败（端口 {}）：{}", port, e.getMessage(), e);
         }
@@ -101,6 +101,12 @@ public class NettyWsServer {
 
     @PreDestroy
     public void stop() {
+        // 先释放本实例的在线客服状态（转接/退回队列），再关闭连接；排队会话保留在 Redis，重启后可恢复
+        try {
+            hub.onServerStopping();
+        } catch (Exception e) {
+            log.warn("停机释放人工客服状态失败：{}", e.getMessage());
+        }
         try {
             if (serverChannel != null) {
                 serverChannel.close().syncUninterruptibly();

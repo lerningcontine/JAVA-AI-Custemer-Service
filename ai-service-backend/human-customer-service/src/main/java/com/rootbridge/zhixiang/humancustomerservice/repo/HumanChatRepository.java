@@ -32,7 +32,6 @@ public class HumanChatRepository {
     @PostConstruct
     public void init() {
         ensureSchema();
-        closeDangling();
     }
 
     public void ensureSchema() {
@@ -69,23 +68,51 @@ public class HumanChatRepository {
                     + "PRIMARY KEY (id),"
                     + "KEY idx_hcm_session (session_id, id)"
                     + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-            log.info("人工客服会话表检查/创建完成：human_chat_session / human_chat_message");
+            jdbc.execute("CREATE TABLE IF NOT EXISTS human_setting ("
+                    + "setting_key VARCHAR(64) NOT NULL,"
+                    + "setting_value VARCHAR(255) NOT NULL,"
+                    + "updated_at BIGINT NOT NULL,"
+                    + "updated_by BIGINT NULL,"
+                    + "PRIMARY KEY (setting_key)"
+                    + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            log.info("人工客服表检查/创建完成：human_chat_session / human_chat_message / human_setting");
         } catch (Exception e) {
             log.warn("人工客服会话表初始化失败（服务会继续运行，但会话无法持久化）：{}", e.getMessage());
         }
     }
 
-    /** 服务重启后内存会话丢失：把遗留的等待中/进行中会话标记为已结束，避免用户看到过期会话 */
-    private void closeDangling() {
+    // ==================== 系统设置（human_setting 键值表） ====================
+
+    /** 读取整型设置；不存在/解析失败返回 null（由调用方使用配置默认值兜底） */
+    public Integer loadIntSetting(String key) {
         try {
-            long now = System.currentTimeMillis();
-            int n = jdbc.update("UPDATE human_chat_session SET status='CLOSED', ended_by='system', closed_at=?, updated_at=? "
-                    + "WHERE status IN ('WAITING','ACTIVE')", now, now);
-            if (n > 0) {
-                log.info("已将 {} 个服务重启前遗留的人工会话标记为已结束", n);
+            List<String> rows = jdbc.query("SELECT setting_value FROM human_setting WHERE setting_key = ? LIMIT 1",
+                    (rs, i) -> rs.getString("setting_value"), key);
+            if (rows.isEmpty() || rows.get(0) == null) {
+                return null;
             }
+            return Integer.valueOf(rows.get(0).trim());
         } catch (Exception e) {
-            log.warn("清理遗留会话失败：{}", e.getMessage());
+            log.warn("读取人工客服设置失败 key={} err={}", key, e.getMessage());
+            return null;
+        }
+    }
+
+    /** 保存整型设置（存在则覆盖） */
+    public void saveIntSetting(String key, int value, Long updatedBy, long now) {
+        jdbc.update("INSERT INTO human_setting (setting_key, setting_value, updated_at, updated_by) VALUES (?,?,?,?) "
+                        + "ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = VALUES(updated_at), updated_by = VALUES(updated_by)",
+                key, String.valueOf(value), now, updatedBy);
+    }
+
+    /** 查询数据库中尚未结束（WAITING/ACTIVE）的人工会话：服务启动时用于恢复到 Redis，不再直接关闭 */
+    public List<Map<String, Object>> listOpenSessions() {
+        try {
+            return jdbc.query("SELECT * FROM human_chat_session WHERE status IN ('WAITING','ACTIVE') ORDER BY created_at ASC",
+                    this::mapSession);
+        } catch (Exception e) {
+            log.warn("查询遗留人工会话失败：{}", e.getMessage());
+            return List.of();
         }
     }
 

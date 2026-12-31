@@ -32,6 +32,27 @@ export const authApi = {
   logout() {
     return request.post('/user_into/logout')
   },
+  // 当前登录用户资料（个人中心）：所有角色均可查看本人资料
+  getMe() {
+    return request.get('/user_into/me')
+  },
+  // 修改本人资料：{ nickname, realName, email, phone }，返回保存后的完整资料
+  updateProfile(data) {
+    return request.put('/user_into/profile', data)
+  },
+  // 修改密码：密码经 RSA 加密（失败降级明文）；成功后后端作废全部会话，需重新登录
+  async changePassword(oldPassword, newPassword) {
+    const oldEnc = await encryptPassword(oldPassword)
+    const newEnc = await encryptPassword(newPassword)
+    const bothEncrypted = oldEnc.encrypted && newEnc.encrypted
+    const params = new URLSearchParams()
+    params.append('oldPassword', bothEncrypted ? oldEnc.value : oldPassword)
+    params.append('newPassword', bothEncrypted ? newEnc.value : newPassword)
+    params.append('encrypted', String(bothEncrypted))
+    return request.post('/user_into/change-password', params, {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }
+    })
+  },
   // 连通性测试（检测用途，不触发 401 自动跳转）
   hello() {
     return request.get('/hello', { skipAuthRedirect: true })
