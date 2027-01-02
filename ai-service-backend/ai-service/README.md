@@ -23,7 +23,7 @@ java -jar ai-service-backend/ai-service/target/ai-service-0.0.1-SNAPSHOT.jar --s
 ```
 
 依赖：8000（vLLM 对话模型，AI 智能客服）、**硅基流动 API（`https://api.siliconflow.cn`，向量 `BAAI/bge-m3` + 重排 `BAAI/bge-reranker-v2-m3`，需 `SILICONFLOW_API_KEY`）**、8010（user-permissions，角色核验）、9080（网关）、**19530（Milvus 2.5.x）**、3308（MySQL，AI 客服会话记忆）、6379（Redis，会话缓存）。
-权限：`/api/chat/**` 需要网关校验 JWT，并由 `AdminRoleFilter` 按**本次所选角色**（`X-Role-Id`，缺省合并全部角色）实时校验 `ai-chat:view` 权限——人工客服账号（`ROLE_HUMAN_AGENT`，只有「人工客服工作台」权限）调用对话接口返回 `403 当前角色无权使用 AI 智能客服（人工客服账号请前往「人工客服工作台」接待客户）`，权限服务不可用时按 `X-Role-Code` 兜底；所选角色同时决定可检索密级：取权限服务 `/system_front/menus` 返回的 `docLevel`（在「角色管理」中配置的文档访问密级，超级管理员固定 `L1`，缺省 `L4`），由 `AdminRoleFilter` 写入 `X-Doc-Clearance`，`ChatController.maxAccess()` 据此收敛检索范围。`/api/session-records/**` 与 `/api/dashboard/**` 需要 `sessions:view` 权限（超管 / 管理员 / 客服默认拥有）。其余接口（知识库管理、`/api/embed`、`/api/rerank` 等）仍仅 `ROLE_ADMIN` / `ROLE_MANAGER`（`rag.allowed-roles`）可访问。
+权限：`/api/chat/**` 需要网关校验 JWT。`AdminRoleFilter` 是策略链调度器，按路径选择 `RequestGuard` 守卫：`ChatAccessGuard`（按本次所选角色 `X-Role-Id`，缺省合并全部角色，校验 `ai-chat:view` 并解析角色可访问等级集合写入 `X-Doc-Levels`/`X-Doc-Clearance`，人工客服账号 `ROLE_HUMAN_AGENT` 返回 403，权限服务不可用时按 `X-Role-Code` 兜底、等级按 `L4` 保守兜底）；`SessionViewGuard`（`/api/session-records/**` 与 `/api/dashboard/**` 校验 `sessions:view`）；`AdminToolGuard`（兜底，知识库管理等其余接口要求 `ROLE_ADMIN` / `ROLE_MANAGER`，即 `rag.allowed-roles`）。对话链路统一用 `DocAccessScope` 值对象表达访问范围：`ChatAccessContextResolver` 解析角色等级集合 ∩ 请求体 `clearance` 上限（只能收窄），检索、参考详情与状态展示都以该对象为准。
 启动时若连不上 Milvus 会按 `rag.milvus.connect-retries`（默认 10 次 × 2s）重试后明确报错退出；临时需要退回进程内实现可设 `RAG_MILVUS_ENABLED=false`（会重新读取本地 `chunks.json` 快照）。
 
 ## 数据模型
@@ -56,7 +56,7 @@ java -jar ai-service-backend/ai-service/target/ai-service-0.0.1-SNAPSHOT.jar --s
 
 - **资料等级设置在知识类型上**：每个知识类型有一个资料等级（`L1` 绝密 ~ `L4` 公开，默认 `L4`），在 RAG 知识管理「编辑类型 → 资料等级」（`POST /api/knowledge/types` / `PUT /api/knowledge/types/{id}` 的 `level` 字段）中设置。该类型下的全部文档（`POST /api/knowledge/index`）自动继承所属类型的等级，不在文档级单独设置；修改类型等级时同步重写该类型下全部切块的 `level` 元数据（不重新向量化，即时生效，返回 `levelChanged` / `updatedChunks`）。
 - **角色按等级访问**：角色管理（`/system_front/roles`）的 `docLevels` 为该角色可访问的等级集合，可任意勾选 1~4 个等级（如仅 `["L4"]`、`["L3","L4"]`，甚至 `["L1","L4"]`）；旧字段 `docLevel` 兼容保留为集合中的最高等级。`ROLE_ADMIN` 固定为 `L1,L2,L3,L4` 全部等级。`/system_front/menus` 返回当前所选角色的 `docLevels`（旧 token 未带角色时取全部正常角色的并集）。
-- **检索过滤**：AI 智能客服按 `X-Doc-Levels`（`AdminRoleFilter` 依据角色 `docLevels` 写入）只命中 `level` 属于该集合的切块（Milvus 下推 `level in [...]`）；请求体可选的 `clearance` 仅作为本次检索上限再收窄（如角色可访问 L3/L4，本次传 `L4` 则只看公开资料），即使传 `L1` 也不会超出角色可访问集合；权限服务不可用时按 `L4` 保守兜底。知识库管理页「检索测试」由页面传 `clearance`，不受角色等级集合限制。
+- **检索过滤**：AI 智能客服按 `X-Doc-Levels`（`ChatAccessGuard` 依据角色 `docLevels` 写入）生成 `DocAccessScope`，只命中 `level` 属于该集合的切块（Milvus 下推 `level in [...]`）；请求体可选的 `clearance` 仅作为本次检索上限再收窄（结果 = 角色集合 ∩ clearance 层级范围，如角色可访问 L3/L4，本次传 `L4` 则只看公开资料），即使传 `L1` 也不会超出角色可访问集合；权限服务不可用时按 `L4` 保守兜底。`/api/chat/reference` 同样按集合精确校验（非连续集合如 `[L1,L4]` 不会被「最高等级 L1」放大而读到 L2/L3）。知识库管理页「检索测试」由页面传 `clearance`，不按角色等级集合限制（不传 clearance 即不限等级）。
 - 旧数据迁移：user-permissions 启动时把 `sys_role_doc_level` 旧单值语义展开写入 `doc_levels`（L1→L1~L4、L2→L2~L4、L3→L3~L4、L4→L4），仅填充为空的行；`ai-service` 在缺少 `X-Doc-Levels` 时也按旧 `X-Doc-Clearance` 层级展开兜底；旧知识类型快照缺少 `level` 字段时按默认 `L4` 处理（旧 `allowedRoles` 字段已废弃并忽略）。
 
 ## 接口一览
@@ -93,7 +93,7 @@ java -jar ai-service-backend/ai-service/target/ai-service-0.0.1-SNAPSHOT.jar --s
 
 ### 会话记录（`/api/session-records`）
 
-- **数据来源**：同一 MySQL 库的 `ai_chat_session` / `ai_chat_message`（AI 智能客服）与 `human_chat_session` / `human_chat_message`（人工客服），客户展示名关联 `sys_user`（`nickname` → `username`）；实现见 `service/SessionRecordStore`（`UNION ALL` 统一成 `type / sessionId / userId / userName / agentName / question / lastMessage / status / statusLabel / messageCount / createdAt / updatedAt`）。只读，不修改任何会话。
+- **数据来源**：同一 MySQL 库的 `ai_chat_session` / `ai_chat_message`（AI 智能客服）与 `human_chat_session` / `human_chat_message`（人工客服），客户展示名关联 `sys_user`（`nickname` → `username`）；实现见 `repository/SessionRecordRepository`（服务层 `service/SessionRecordService`）（`UNION ALL` 统一成 `type / sessionId / userId / userName / agentName / question / lastMessage / status / statusLabel / messageCount / createdAt / updatedAt`）。只读，不修改任何会话。
   - 状态取值：人工 `WAITING` 排队中 / `ACTIVE` 进行中 / `CLOSED` 已结束；AI `message_count>0` 为 `DONE` 已完成、否则 `EMPTY` 未开始。`status=OPEN` 等价 `IN ('WAITING','ACTIVE')`，`status=ENDED` 等价 `IN ('DONE','EMPTY','CLOSED')`。
   - 排序规则：`updated_at DESC`（人工取 `closed_at`，未结束取 `updated_at`）。
   - 排序规则冲突：`ai_chat_*` 字符列为 `utf8mb4_general_ci`，`human_chat_*` 与 `sys_user` 为 `utf8mb4_0900_ai_ci`，`UNION` 中 AI 侧显式 `COLLATE utf8mb4_0900_ai_ci`；关联客户用 `u.id = CAST(s.user_id AS UNSIGNED)`，避免 Illegal mix of collations。
@@ -103,7 +103,7 @@ java -jar ai-service-backend/ai-service/target/ai-service-0.0.1-SNAPSHOT.jar --s
 
 ### 工作台运营统计（`/api/dashboard/overview`）
 
-- **实现**：`service/DashboardStore`（只读 `JdbcTemplate` 聚合）+ `api/DashboardController`；所有时间口径为 Asia/Shanghai 自然日（`[当日 00:00:00, 次日 00:00:00)` 毫秒区间）。
+- **实现**：`repository/DashboardRepository`（只读 `JdbcTemplate` 聚合）+ `service/DashboardService` + `controller/DashboardController`；所有时间口径为 Asia/Shanghai 自然日（`[当日 00:00:00, 次日 00:00:00)` 毫秒区间）。
 - **指标口径**：
   - 今日会话 = 当日新建的 `ai_chat_session` 数 + `human_chat_session` 数；卡片提示给出 AI / 人工拆分；环比对比昨日总数。
   - 今日活跃用户 = 当日在两类会话中出现过的去重客户数（`user_id` 字符串去重，同一客户跨 AI / 人工只计一次）；提示给出 AI / 人工各自去重人数。
@@ -201,12 +201,12 @@ java -jar ai-service-backend/ai-service/target/ai-service-0.0.1-SNAPSHOT.jar --s
 | `done` | 同非流式响应（`reply` 为完整回答，另带 `conversationId`、`conversationTitle`、`memoryPersisted`） | 生成结束（先落库再下发） |
 | `error` | `{msg, stage}` | 参数错误 / 检索或模型异常（如对话服务未启动） |
 
-实现要点：`ChatController` 用 `SseEmitter`（240s 超时，配套 `spring.mvc.async.request-timeout=240000`）+ 4 线程池；`VllmClient.streamChat` 用 `java.net.http.HttpClient` 读取 vLLM 的 OpenAI SSE 流（`stream:true`、`include_usage:true`，关闭 Qwen thinking 的 `chat_template_kwargs.enable_thinking=false`），客户端断开时通过回调抛异常中止读取。
+实现要点：`controller/ChatStreamEmitter` 作为 SSE web 适配器用 `SseEmitter`（240s 超时，配套 `spring.mvc.async.request-timeout=240000`）+ 4 线程池，业务编排在 `service/ChatConversationService`；`VllmClient.streamChat` 用 `java.net.http.HttpClient` 读取 vLLM 的 OpenAI SSE 流（`stream:true`、`include_usage:true`，关闭 Qwen thinking 的 `chat_template_kwargs.enable_thinking=false`），客户端断开时通过回调抛异常中止读取。
 异常处理：`AdminRoleFilter` 对 `/api/chat/**` 只要求网关注入的 `X-User-Id`，角色核验失败时按普通用户（`L4`）放行，不阻断对话；知识库/内部工具接口仍严格校验 `ROLE_ADMIN`/`ROLE_MANAGER`。
 
 ### 会话记忆与持久化（MySQL + Redis）
 
-多轮记忆由服务端 `ChatMemoryStore` 负责，按会话 `conversationId` 组织，按 `X-User-Id` 归属隔离：
+多轮记忆由服务端 `repository/ChatMemoryRepository` 负责（经 `service/ChatSessionService` 调用），按会话 `conversationId` 组织，按 `X-User-Id` 归属隔离：
 
 | 存储 | 内容 | 说明 |
 |---|---|---|
@@ -268,7 +268,7 @@ java -jar ai-service-backend/ai-service/target/ai-service-0.0.1-SNAPSHOT.jar --s
 ## 约束与实现说明
 
 - 向量固定 **1024 维 / COSINE**，落库前 L2 归一化；请求 embeddings **禁止传 `dimensions`**（bge-m3 非 Matryoshka 模型，传该参数会 400）。超长预检：本地 vLLM 模式（`vllm.embed.tokenize-supported=true`）调 `/tokenize` 得精确 token 数；默认的硅基流动模式无该端点，改为按字符数保守估算（超过 `rag.max-input-tokens=2048` 拒绝，直接插入整篇超长文档会被拒绝，请改用切块）。`rag.batch-size=8` 限制单次向量化条数，`/v1/rerank` 在客户端按每批 16 篇分批请求，兼容远端批量上限并避免本地模式 Metal OOM。
-- 角色守卫 `security/AdminRoleFilter` 依赖网关注入 `X-User-Id`，再向 8010 实时核验角色：`/api/chat/**` 登录即可用（角色只影响可检索密级上限），其余接口要求 `ROLE_ADMIN`/`ROLE_MANAGER`。
+- 角色守卫：`AdminRoleFilter` 只负责校验 `X-User-Id` 并按路径调度策略链（`ChatAccessGuard` → `SessionViewGuard` → `AdminToolGuard`），守卫间互不耦合；访问范围值对象 `security/DocAccessScope` 统一「任意等级子集 / 收窄 / 成员判定」，`ChatAccessContextResolver` 负责从请求属性还原角色范围并按请求 `clearance` 收窄。
 - 菜单与权限：`document-tool/sql/internal-tool-menu.sql`（内部工具分组 4 → RAG知识管理 18 / 按钮 25，仅授权 `ROLE_ADMIN` 与 `ROLE_MANAGER`）。
 
 配置见 `application-vllm.yaml` 的 `vllm.chat.*`（`base-url` 默认 `http://127.0.0.1:8000`、`model` 默认 `qwen3.5-4b`、`temperature`、`max-tokens`、`enable-thinking`、`history-max-messages`）、`vllm.embed.*`（`base-url` 默认 `https://api.siliconflow.cn`、`model` 默认 `BAAI/bge-m3`、`rerank-model` 默认 `BAAI/bge-reranker-v2-m3`、`api-key` 取 `SILICONFLOW_API_KEY`、`tokenize-supported` 默认 `false`）与 `rag.*`（batch-size / top-k / score-threshold / categories / allowed-roles / data-dir / milvus.*）；对应环境变量 `VLLM_CHAT_BASE_URL`、`VLLM_CHAT_MODEL`、`VLLM_API_KEY`、`VLLM_CHAT_ENABLE_THINKING`、`VLLM_CHAT_HISTORY_MAX`、`SILICONFLOW_API_KEY`、`VLLM_EMBED_BASE_URL`、`VLLM_EMBED_MODEL`、`VLLM_RERANK_MODEL`、`VLLM_EMBED_TOKENIZE_SUPPORTED`。
@@ -276,3 +276,20 @@ java -jar ai-service-backend/ai-service/target/ai-service-0.0.1-SNAPSHOT.jar --s
 检索阈值：`rag.score-threshold` 为初始默认值，可在「RAG 知识管理 → 检索阈值」中调整并持久化到 `rag.data-dir/retrieval-settings.json`（`RetrievalSettings`，重启自动恢复）；该阈值对 bge-m3 rerank 得分与未重排的向量相似度统一生效，检索测试与 AI 智能客服引用共用 `RetrievalService`，先按阈值过滤再取 `topK`。
 `rag.milvus.*` 环境变量：`MILVUS_URI`（默认 `http://127.0.0.1:19530`）、`MILVUS_COLLECTION`（默认 `ai_knowledge_chunks`）、`MILVUS_DATABASE`、`MILVUS_TOKEN`、`MILVUS_DIMENSION`、`RAG_MILVUS_ENABLED`。
 单测 `MilvusVectorStoreTests` 为集成测试：Milvus 可用时用临时集合（dim=4）验证写入/过滤/密级/改名/删除/跨客户端持久化并删除临时集合；不可用时自动跳过。
+
+## MVC 分层与职责划分
+
+ai-service 按标准 MVC 分层组织（根包 `com.rootbridge.zhixiang.aiservioce`）：
+
+| 分层 | 包 | 职责 | 主要类 |
+|---|---|---|---|
+| 控制器（Controller） | `controller/` | 只做 HTTP 路由、请求 DTO 绑定、`ApiResponse` 封装与 SSE 传输适配，不含业务逻辑、不直接访问仓储 | `ChatController`、`ChatStreamEmitter`（SSE 适配器）、`KnowledgeController`、`KnowledgeTypeController`、`SessionRecordController`、`DashboardController` |
+| 服务（Service） | `service/` | 全部业务规则与编排：检索、入库、对话轮次、会话管理、权限范围解析、阈值设置 | `ChatService`、`ChatConversationService`、`ChatSessionService`、`ChatCommandFactory`、`ChatInfoService`、`KnowledgeIndexService`、`KnowledgeSearchService`、`KnowledgeCatalogService`、`RetrievalService`、`SystemStatusService`、`RagContextBuilder`、`ChatPromptBuilder`、`KnowledgeReferenceService`、`EmbeddingService`、`RetrievalSettings` |
+| 模型（Model） | `model/` + `model/dto/` | 领域实体与请求 DTO；请求体全部使用强类型 DTO，不再用 `Map<String, Object>` 手工取值 | `DataLevel`、`KnowledgeChunk`、`KnowledgeType`；`ChatRequest`、`KnowledgeIndexRequest`、`KnowledgeSearchRequest`、`KnowledgeTypeRequest`、`RetrievalSettingsRequest` 等 |
+| 数据访问（Repository） | `repository/` | 向量库、知识类型、会话记忆、会话记录、工作台统计的持久化访问 | `VectorStore` / `MilvusVectorStore` / `InMemoryVectorStore`、`TypeRepository` / `InMemoryTypeRepository`、`ChatMemoryRepository`、`SessionRecordRepository`、`DashboardRepository`、`LegacySnapshotImporter` |
+| 公共与基础设施 | `common/`、`security/`、`config/`、`client/` | 统一响应与异常处理、鉴权守卫与访问范围值对象、配置属性、外部模型客户端 | `ApiResponse`、`GlobalExceptionHandler`、`DocAccessScope`、`RequestGuard` 策略链、`VllmClient` |
+
+- **值对象**：`security/DocAccessScope` 统一表达「任意等级子集 / 收窄 / 成员判定」，非法输入默认拒绝（fail closed），任意子集不会被「最高等级」层级推断放大。
+- **策略模式**：`AdminRoleFilter` 只做身份入口校验与策略调度；`RequestGuard` 实现为 `ChatAccessGuard` / `SessionViewGuard` / `AdminToolGuard`。
+- **统一检索接口**：`RetrievalService.search(..., DocAccessScope, ...)` 与 `VectorStore.search(..., List<DataLevel>)` 只保留等级集合一种检索语义，Milvus 下推 `level in [...]`。
+- **依赖方向**：`controller → service → repository → model`，`service` 之间单向协作；`controller` 不出现 `repository` 引用，`repository` 不依赖 `controller` / `service` 业务类。

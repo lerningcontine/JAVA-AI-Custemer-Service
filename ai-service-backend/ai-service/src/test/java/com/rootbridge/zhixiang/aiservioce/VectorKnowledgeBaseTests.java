@@ -2,13 +2,13 @@ package com.rootbridge.zhixiang.aiservioce;
 
 import com.rootbridge.zhixiang.aiservioce.service.EmbeddingService;
 import com.rootbridge.zhixiang.aiservioce.service.KnowledgeCatalogService;
-import com.rootbridge.zhixiang.aiservioce.vector.DataLevel;
-import com.rootbridge.zhixiang.aiservioce.vector.InMemoryTypeRepository;
-import com.rootbridge.zhixiang.aiservioce.vector.InMemoryVectorStore;
-import com.rootbridge.zhixiang.aiservioce.vector.KnowledgeChunk;
-import com.rootbridge.zhixiang.aiservioce.vector.KnowledgeType;
-import com.rootbridge.zhixiang.aiservioce.vector.TypeRepository;
-import com.rootbridge.zhixiang.aiservioce.vector.VectorStore;
+import com.rootbridge.zhixiang.aiservioce.model.DataLevel;
+import com.rootbridge.zhixiang.aiservioce.repository.InMemoryTypeRepository;
+import com.rootbridge.zhixiang.aiservioce.repository.InMemoryVectorStore;
+import com.rootbridge.zhixiang.aiservioce.model.KnowledgeChunk;
+import com.rootbridge.zhixiang.aiservioce.model.KnowledgeType;
+import com.rootbridge.zhixiang.aiservioce.repository.TypeRepository;
+import com.rootbridge.zhixiang.aiservioce.repository.VectorStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -157,27 +157,34 @@ class VectorKnowledgeBaseTests {
     }
 
     @Test
-    void searchFiltersChunksByClearance() {
+    void searchFiltersChunksByLevelSet() {
         VectorStore store = new InMemoryVectorStore();
         store.upsert(List.of(
                 chunk("s:0", "s", "tp-1", "军工", "L1", "绝密方案", 0, unit(1, 0)),
                 chunk("s:1", "s", "tp-1", "军工", "L2", "机密方案", 1, unit(0.9f, 0.1f)),
                 chunk("s:2", "s", "tp-1", "军工", "L4", "公开方案", 2, unit(0.8f, 0.2f))));
-        // 不限密级：全部可见
+        // allowedLevels=null：不按等级过滤，全部可见
         assertEquals(3, store.search(unit(1, 0), 10, "tp-1", null, null).size());
-        // 绝密权限：全部可见
-        assertEquals(3, store.search(unit(1, 0), 10, "tp-1", null, DataLevel.L1).size());
-        // 机密权限：看不到 L1
-        List<VectorStore.Hit> l2 = store.search(unit(1, 0), 10, "tp-1", null, DataLevel.L2);
-        assertEquals(2, l2.size());
-        assertTrue(l2.stream().noneMatch(h -> "L1".equals(h.chunk().level())));
-        // 内部权限：仅 L3/L4
-        List<VectorStore.Hit> l3 = store.search(unit(1, 0), 10, "tp-1", null, DataLevel.L3);
-        assertEquals(1, l3.size());
-        assertEquals("L4", l3.get(0).chunk().level());
-        // 公开权限：仅 L4
-        assertEquals(1, store.search(unit(1, 0), 10, "tp-1", null, DataLevel.L4).size());
-        // 旧版 4 参调用不受密级限制
+        // 全部等级集合：全部可见
+        assertEquals(3, store.search(unit(1, 0), 10, "tp-1", null,
+                List.of(DataLevel.L1, DataLevel.L2, DataLevel.L3, DataLevel.L4)).size());
+        // 仅 L2~L4：看不到 L1
+        List<VectorStore.Hit> l2plus = store.search(unit(1, 0), 10, "tp-1", null,
+                List.of(DataLevel.L2, DataLevel.L3, DataLevel.L4));
+        assertEquals(2, l2plus.size());
+        assertTrue(l2plus.stream().noneMatch(h -> "L1".equals(h.chunk().level())));
+        // 仅 L4：只命中公开资料
+        List<VectorStore.Hit> onlyL4 = store.search(unit(1, 0), 10, "tp-1", null, List.of(DataLevel.L4));
+        assertEquals(1, onlyL4.size());
+        assertEquals("L4", onlyL4.get(0).chunk().level());
+        // 非连续集合：仅 L1 与 L4，不能按「最高等级 L1」放大而读到 L2
+        List<VectorStore.Hit> nonContiguous = store.search(unit(1, 0), 10, "tp-1", null,
+                List.of(DataLevel.L1, DataLevel.L4));
+        assertEquals(2, nonContiguous.size());
+        assertTrue(nonContiguous.stream().allMatch(h -> List.of("L1", "L4").contains(h.chunk().level())));
+        // 空集合：没有任何可访问等级，直接返回空
+        assertTrue(store.search(unit(1, 0), 10, "tp-1", null, List.of()).isEmpty());
+        // 不传等级的 4 参调用不受等级限制
         assertEquals(3, store.search(unit(1, 0), 10, "tp-1", null).size());
     }
 

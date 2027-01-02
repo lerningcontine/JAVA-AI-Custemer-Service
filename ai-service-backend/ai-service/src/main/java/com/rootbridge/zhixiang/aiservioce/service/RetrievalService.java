@@ -2,8 +2,8 @@ package com.rootbridge.zhixiang.aiservioce.service;
 
 import com.rootbridge.zhixiang.aiservioce.client.VllmClient;
 import com.rootbridge.zhixiang.aiservioce.config.RagProperties;
-import com.rootbridge.zhixiang.aiservioce.vector.DataLevel;
-import com.rootbridge.zhixiang.aiservioce.vector.VectorStore;
+import com.rootbridge.zhixiang.aiservioce.security.DocAccessScope;
+import com.rootbridge.zhixiang.aiservioce.repository.VectorStore;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -11,8 +11,9 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * 知识库检索收口：问题向量化 → Milvus COSINE 召回 → 可选 bge-m3 重排 → 按密级/阈值过滤。
+ * 知识库检索收口：问题向量化 → Milvus COSINE 召回 → 可选 bge-m3 重排 → 按访问范围 / 阈值过滤。
  * 同时被「RAG 知识管理-检索测试」与「AI 智能客服」复用，保证两条链路检索语义一致。
+ * 访问范围统一用 {@link DocAccessScope} 表达（任意等级子集；null 表示管理端检索测试不过滤）。
  * 阈值取自 {@link RetrievalSettings}（RAG 知识管理可调并持久化），对重排与未重排结果统一生效。
  */
 @Service
@@ -34,46 +35,25 @@ public class RetrievalService {
     }
 
     /**
-     * 使用全局阈值检索。
+     * 检索知识库。
      *
-     * @param question  用户问题
-     * @param typeId    限定知识类型 ID（可空）
-     * @param category  限定知识类型名称（可空；typeId 指定时忽略）
-     * @param clearance 可访问密级（可空表示不过滤）
-     * @param topK      最终返回条数
-     * @param rerank    是否使用 bge-m3 重排
-     */
-    public List<VectorStore.Hit> search(String question, String typeId, String category,
-                                        DataLevel clearance, int topK, boolean rerank) {
-        return search(question, typeId, category, clearance, topK, rerank, null);
-    }
-
-    /**
+     * @param question          用户问题
+     * @param typeId            限定知识类型 ID（可空）
+     * @param category          限定知识类型名称（可空；typeId 指定时忽略）
+     * @param accessScope       访问范围（null 或不限表示不按等级过滤；空范围直接返回空）
+     * @param topK              最终返回条数
+     * @param rerank            是否使用 bge-m3 重排
      * @param thresholdOverride 本次检索临时覆盖的阈值（0~1，仅检索测试用），为空时用全局阈值
      */
-    public List<VectorStore.Hit> search(String question, String typeId, String category,
-                                        DataLevel clearance, int topK, boolean rerank,
-                                        Double thresholdOverride) {
-        return searchByLevels(question, typeId, category, DataLevel.accessibleLevels(clearance),
-                topK, rerank, thresholdOverride);
-    }
-
-    /**
-     * 按「可访问文档等级集合」检索：只命中 level 属于 allowedLevels 的切块。
-     * 资料等级设置在各知识类型上（其下文档继承类型等级），角色在「角色管理 → 可访问文档等级」中
-     * 勾选任意可访问等级组合（如仅 L3、L4）；allowedLevels 为 null 表示不按等级过滤
-     * （管理端检索测试未指定等级），空集合表示无可访问资料直接返回空。
-     */
-    public List<VectorStore.Hit> searchByLevels(String question, String typeId, String category,
-                                                List<DataLevel> allowedLevels, int topK, boolean rerank,
-                                                Double thresholdOverride) {
-        if (allowedLevels != null && allowedLevels.isEmpty()) {
+    public List<VectorStore.Hit> search(String question, String typeId, String category, DocAccessScope accessScope,
+                                        int topK, boolean rerank, Double thresholdOverride) {
+        if (accessScope != null && accessScope.isEmpty()) {
             return new ArrayList<>();
         }
         double threshold = settings.resolve(thresholdOverride);
         float[] qv = embedding.embed(List.of(question)).vectors().get(0);
-        List<VectorStore.Hit> hits = store.searchByLevels(qv, Math.max(topK, rag.getCandidateLimit()),
-                typeId, category, allowedLevels);
+        List<VectorStore.Hit> hits = store.search(qv, Math.max(topK, rag.getCandidateLimit()), typeId, category,
+                accessScope == null ? null : accessScope.levels());
         if (hits.isEmpty()) {
             return new ArrayList<>();
         }
@@ -123,5 +103,6 @@ public class RetrievalService {
         return settings.resolve(override);
     }
 
-    private record Merged(VectorStore.Hit hit, double score) {}
+    private record Merged(VectorStore.Hit hit, double score) {
+    }
 }
