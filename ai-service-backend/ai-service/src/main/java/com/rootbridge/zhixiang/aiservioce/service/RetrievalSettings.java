@@ -71,6 +71,25 @@ public class RetrievalSettings {
         return Math.round(override * 10000d) / 10000d;
     }
 
+    /** 设置视图：当前阈值、默认值与允许范围 */
+    public Map<String, Object> view() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("scoreThreshold", scoreThreshold);
+        m.put("defaultScoreThreshold", defaultThreshold);
+        m.put("min", MIN);
+        m.put("max", MAX);
+        return m;
+    }
+
+    /** 更新阈值并返回最新视图；缺参 / 非法值抛 IllegalArgumentException（400） */
+    public synchronized Map<String, Object> updateView(Double value) {
+        if (value == null) {
+            throw new IllegalArgumentException("scoreThreshold 必填");
+        }
+        update(value);
+        return view();
+    }
+
     private static double normalize(double v) {
         if (Double.isNaN(v) || Double.isInfinite(v)) {
             return 0.35d;

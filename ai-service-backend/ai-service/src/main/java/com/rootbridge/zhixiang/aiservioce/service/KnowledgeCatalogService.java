@@ -1,10 +1,10 @@
 package com.rootbridge.zhixiang.aiservioce.service;
 
-import com.rootbridge.zhixiang.aiservioce.vector.DataLevel;
-import com.rootbridge.zhixiang.aiservioce.vector.KnowledgeChunk;
-import com.rootbridge.zhixiang.aiservioce.vector.KnowledgeType;
-import com.rootbridge.zhixiang.aiservioce.vector.TypeRepository;
-import com.rootbridge.zhixiang.aiservioce.vector.VectorStore;
+import com.rootbridge.zhixiang.aiservioce.model.DataLevel;
+import com.rootbridge.zhixiang.aiservioce.model.KnowledgeChunk;
+import com.rootbridge.zhixiang.aiservioce.model.KnowledgeType;
+import com.rootbridge.zhixiang.aiservioce.repository.TypeRepository;
+import com.rootbridge.zhixiang.aiservioce.repository.VectorStore;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -141,7 +141,7 @@ public class KnowledgeCatalogService {
             m.put("typeId", first.typeId());
             m.put("category", first.category());
             m.put("level", first.level());
-            m.put("levelLabel", com.rootbridge.zhixiang.aiservioce.vector.DataLevel.fromStored(first.level()).label());
+            m.put("levelLabel", com.rootbridge.zhixiang.aiservioce.model.DataLevel.fromStored(first.level()).label());
             m.put("remark", first.remark());
             m.put("fileType", first.fileType());
             m.put("strategy", first.strategy());
@@ -156,6 +156,16 @@ public class KnowledgeCatalogService {
         }
         out.sort((a, b) -> Long.compare((Long) b.get("createdAt"), (Long) a.get("createdAt")));
         return out;
+    }
+
+    /** 类型下文档列表视图：{ typeId, total, archives } */
+    public Map<String, Object> archivesPayload(String typeId) {
+        List<Map<String, Object>> list = archives(typeId);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("typeId", typeId);
+        data.put("total", list.size());
+        data.put("archives", list);
+        return data;
     }
 
     /** 全局概览：类型数、文档数、切块数 */

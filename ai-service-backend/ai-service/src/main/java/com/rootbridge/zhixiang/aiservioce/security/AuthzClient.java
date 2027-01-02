@@ -2,7 +2,7 @@ package com.rootbridge.zhixiang.aiservioce.security;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.rootbridge.zhixiang.aiservioce.config.RagProperties;
-import com.rootbridge.zhixiang.aiservioce.vector.DataLevel;
+import com.rootbridge.zhixiang.aiservioce.model.DataLevel;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;

@@ -1,10 +1,10 @@
 package com.rootbridge.zhixiang.aiservioce;
 
 import com.rootbridge.zhixiang.aiservioce.config.RagProperties;
-import com.rootbridge.zhixiang.aiservioce.vector.DataLevel;
-import com.rootbridge.zhixiang.aiservioce.vector.KnowledgeChunk;
-import com.rootbridge.zhixiang.aiservioce.vector.MilvusVectorStore;
-import com.rootbridge.zhixiang.aiservioce.vector.VectorStore;
+import com.rootbridge.zhixiang.aiservioce.model.DataLevel;
+import com.rootbridge.zhixiang.aiservioce.model.KnowledgeChunk;
+import com.rootbridge.zhixiang.aiservioce.repository.MilvusVectorStore;
+import com.rootbridge.zhixiang.aiservioce.repository.VectorStore;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
@@ -103,13 +103,13 @@ class MilvusVectorStoreTests {
         assertTrue(byCat.stream().allMatch(h -> "公司资料".equals(h.chunk().category())));
 
         // 密级过滤：clearance=L2 不可见 L1
-        List<VectorStore.Hit> l2 = store.search(e1, 10, "tp-1", null, DataLevel.L2);
+        List<VectorStore.Hit> l2 = store.search(e1, 10, "tp-1", null, List.of(DataLevel.L2, DataLevel.L3, DataLevel.L4));
         assertEquals(1, l2.size(), "clearance=L2 应看不到 L1 的两块，只能看到 L4 那块");
         assertEquals("L4", l2.get(0).chunk().level());
         // clearance=L1 可见全部 L1/L4
-        assertEquals(3, store.search(e1, 10, "tp-1", null, DataLevel.L1).size());
+        assertEquals(3, store.search(e1, 10, "tp-1", null, List.of(DataLevel.L1, DataLevel.L2, DataLevel.L3, DataLevel.L4)).size());
         // clearance=L4 看不到 L2
-        assertEquals(0, store.search(e1, 10, "tp-2", null, DataLevel.L4).size());
+        assertEquals(0, store.search(e1, 10, "tp-2", null, List.of(DataLevel.L4)).size());
 
         // 列表 + 元信息还原
         List<KnowledgeChunk> listed = store.list("arch-a", null, null);
@@ -129,7 +129,7 @@ class MilvusVectorStoreTests {
         assertEquals(3, renamed, "tp-1 下 3 个切块 category 同步");
         assertTrue(store.list(null, "tp-1", null).stream().allMatch(c -> "公司资料2026".equals(c.category())));
         // 改名后向量仍可正常检索
-        assertEquals(1, store.search(e1, 10, null, "公司资料2026", DataLevel.L4).size(),
+        assertEquals(1, store.search(e1, 10, null, "公司资料2026", List.of(DataLevel.L4)).size(),
                 "改名后 category 过滤有效，且 L4 仅见 L4 块");
 
         // 删除文档
@@ -159,15 +159,24 @@ class MilvusVectorStoreTests {
 
     @Test
     void filterExpressionUsesScalarFieldsAndInListForClearance() {
-        String f = MilvusVectorStore.buildFilter("arch-1", "tp-1", "公司资料", DataLevel.L2);
+        String f = MilvusVectorStore.buildFilter("arch-1", "tp-1", "公司资料", List.of(DataLevel.L2, DataLevel.L3, DataLevel.L4));
         assertTrue(f.contains("archiveId == \"arch-1\""));
         assertTrue(f.contains("typeId == \"tp-1\""));
         assertTrue(f.contains("category == \"公司资料\""));
         assertTrue(f.contains("level in [\"L2\", \"L3\", \"L4\"]"), "clearance=L2 允许 L2/L3/L4：" + f);
         assertFalse(f.contains("L1"), "clearance=L2 的过滤表达式不得出现 L1");
 
-        assertEquals("", MilvusVectorStore.buildFilter(null, null, null, null));
-        String escaped = MilvusVectorStore.buildFilter(null, "t\"p", null, null);
+        assertEquals("", MilvusVectorStore.buildFilter(null, null, null, (List<DataLevel>) null));
+        String escaped = MilvusVectorStore.buildFilter(null, "t\"p", null, (List<DataLevel>) null);
         assertTrue(escaped.contains("typeId == \"t\\\"p\""), "引号需转义：" + escaped);
+
+        // 非连续等级集合：只允许 L1 与 L4，过滤表达式不得出现 L2/L3（不能按最高等级 L1 放大为 L1~L4）
+        String nonContiguous = MilvusVectorStore.buildFilter(null, "tp-1", null,
+                List.of(DataLevel.L1, DataLevel.L4));
+        assertTrue(nonContiguous.contains("level in [\"L1\", \"L4\"]"), nonContiguous);
+        assertFalse(nonContiguous.contains("L2") || nonContiguous.contains("L3"), nonContiguous);
+        // 空集合 / 无权限范围：恒假条件，不返回任何结果
+        String empty = MilvusVectorStore.buildFilter(null, null, null, List.of());
+        assertTrue(empty.contains("level == \"\""), empty);
     }
 }

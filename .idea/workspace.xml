@@ -6,6 +6,37 @@
   <component name="ChangeListManager">
     <list default="true" id="3c9a09be-7d9f-40d7-8324-37dd486c55f0" name="更改" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/ai-service/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/api/AiServiceController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/api/ApiResponse.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/api/ChatController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/api/DashboardController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/api/GlobalExceptionHandler.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/api/KnowledgeTypeController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/api/SessionRecordController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/security/AdminRoleFilter.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/security/AdminRoleFilter.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/security/AuthzClient.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/security/AuthzClient.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/service/ChatMemoryStore.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/service/ChatService.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/service/ChatService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/service/DashboardStore.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/service/KnowledgeCatalogService.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/service/KnowledgeCatalogService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/service/RetrievalService.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/service/RetrievalService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/service/RetrievalSettings.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/service/RetrievalSettings.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/service/SessionRecordStore.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/vector/DataLevel.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/vector/InMemoryTypeRepository.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/vector/InMemoryVectorStore.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/vector/KnowledgeChunk.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/vector/KnowledgeType.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/vector/LegacySnapshotImporter.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/vector/MilvusVectorStore.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/vector/TypeRepository.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/main/java/com/rootbridge/zhixiang/aiservioce/vector/VectorStore.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/test/java/com/rootbridge/zhixiang/aiservioce/MilvusVectorStoreTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/ai-service/src/test/java/com/rootbridge/zhixiang/aiservioce/MilvusVectorStoreTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ai-service-backend/ai-service/src/test/java/com/rootbridge/zhixiang/aiservioce/VectorKnowledgeBaseTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/ai-service-backend/ai-service/src/test/java/com/rootbridge/zhixiang/aiservioce/VectorKnowledgeBaseTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/overview.html" beforeDir="false" afterPath="$PROJECT_DIR$/docs/overview.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/vllm/logs/chat.log" beforeDir="false" afterPath="$PROJECT_DIR$/vllm/logs/chat.log" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/vllm/logs/chat.pid" beforeDir="false" afterPath="$PROJECT_DIR$/vllm/logs/chat.pid" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -25,23 +56,23 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.000000022750855" />
-      <entry key="MS500" value="1.0506098881567394" />
-      <entry key="S2" value="3.64709115832401" />
-      <entry key="S5" value="8.766336329384625" />
-      <entry key="S10" value="13.461764965946509" />
-      <entry key="S30" value="23.28143266342137" />
-      <entry key="S60" value="29.700273541319657" />
-      <entry key="M2" value="34.50908396992228" />
-      <entry key="M5" value="38.16095127636804" />
-      <entry key="M10" value="39.53600078571805" />
-      <entry key="M15" value="40.013793062694326" />
-      <entry key="M30" value="40.5017124117583" />
-      <entry key="H1" value="40.75400375179315" />
-      <entry key="H2" value="41.05932007278076" />
-      <entry key="H4" value="42.95063646712638" />
-      <entry key="D1" value="83.39217263632173" />
-      <entry key="W1" value="430.1796150857636" />
+      <entry key="MS100" value="1.0" />
+      <entry key="MS500" value="1.0" />
+      <entry key="S2" value="1.0000000046505824" />
+      <entry key="S5" value="1.002950033281066" />
+      <entry key="S10" value="1.2961931478965927" />
+      <entry key="S30" value="7.973588075859247" />
+      <entry key="S60" value="16.721668274817702" />
+      <entry key="M2" value="26.69535087015903" />
+      <entry key="M5" value="45.28540952442153" />
+      <entry key="M10" value="61.196748580666174" />
+      <entry key="M15" value="69.49832119553423" />
+      <entry key="M30" value="83.28531782218921" />
+      <entry key="H1" value="98.14361117386753" />
+      <entry key="H2" value="111.40032338643041" />
+      <entry key="H4" value="121.9623337342994" />
+      <entry key="D1" value="170.3816875654691" />
+      <entry key="W1" value="518.33890587424" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -50,36 +81,36 @@
       <entry key="S5" value="0.0" />
       <entry key="S10" value="0.0" />
       <entry key="S30" value="0.0" />
-      <entry key="S60" value="5.410248598958235E-187" />
-      <entry key="M2" value="1.4699929981224833E-93" />
-      <entry key="M5" value="1.6907638837610894E-37" />
-      <entry key="M10" value="8.223527720674795E-19" />
-      <entry key="M15" value="1.3933358211919434E-12" />
-      <entry key="M30" value="2.3607848549857518E-6" />
-      <entry key="H1" value="0.0030729665211206864" />
-      <entry key="H2" value="0.11086866471709914" />
-      <entry key="H4" value="0.6659388953977354" />
-      <entry key="D1" value="4.666830156164986" />
-      <entry key="W1" value="96.3778998645472" />
+      <entry key="S60" value="1.3996649749567704E-215" />
+      <entry key="M2" value="7.476850603471306E-108" />
+      <entry key="M5" value="3.2407411006013084E-43" />
+      <entry key="M10" value="1.138515239230981E-21" />
+      <entry key="M15" value="1.7307842218061268E-14" />
+      <entry key="M30" value="2.631176446715963E-7" />
+      <entry key="H1" value="0.0010258990083666939" />
+      <entry key="H2" value="0.06405930279556091" />
+      <entry key="H4" value="0.5061987597131344" />
+      <entry key="D1" value="4.458305021771766" />
+      <entry key="W1" value="95.75058311011034" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.02225080628205141" />
-      <entry key="MS500" value="0.5173473062681274" />
-      <entry key="S2" value="3.4678273300678617" />
-      <entry key="S5" value="8.686258486139446" />
-      <entry key="S10" value="13.418958512219337" />
-      <entry key="S30" value="23.26524947479839" />
-      <entry key="S60" value="29.691479861524037" />
-      <entry key="M2" value="34.50440888460532" />
-      <entry key="M5" value="38.15899406271415" />
-      <entry key="M10" value="39.53500551444487" />
-      <entry key="M15" value="40.013125668560534" />
-      <entry key="M30" value="40.501379085218694" />
-      <entry key="H1" value="40.75690568463528" />
-      <entry key="H2" value="41.1700559044008" />
-      <entry key="H4" value="43.6163861213354" />
-      <entry key="D1" value="88.05882624867428" />
-      <entry key="W1" value="526.5570678013835" />
+      <entry key="MS100" value="0.5904963307147653" />
+      <entry key="MS500" value="0.9000019297935121" />
+      <entry key="S2" value="0.9740042731685871" />
+      <entry key="S5" value="0.9924625602420075" />
+      <entry key="S10" value="1.2906072776436996" />
+      <entry key="S30" value="7.969398827644939" />
+      <entry key="S60" value="16.718095811702984" />
+      <entry key="M2" value="26.69264436176019" />
+      <entry key="M5" value="45.283394010136995" />
+      <entry key="M10" value="61.19526453374205" />
+      <entry key="M15" value="69.49715842040962" />
+      <entry key="M30" value="83.28459736987416" />
+      <entry key="H1" value="98.14420642613445" />
+      <entry key="H2" value="111.46411040627443" />
+      <entry key="H4" value="122.46828858440367" />
+      <entry key="D1" value="174.83980692656698" />
+      <entry key="W1" value="614.0890423083966" />
     </decayedShown>
   </component>
   <component name="ProblemsViewState">
